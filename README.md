@@ -62,7 +62,7 @@ configure and no version to special-case.
 
 | Module | Loading phase | Role |
 |---|---|---|
-| `SteamworksCommon` | `EarliestPossible` | Brings the Steamworks APIs up and owns them for the life of the process. Typed interface accessors, the platform config, Steam identities and addresses, Steam hardware detection, the on-screen keyboard. Depends on nothing else in the plugin. |
+| `SteamworksCommon` | `EarliestPossible` | Links the Steamworks libraries, brings the APIs up and owns them for the life of the process. Typed interface accessors, the platform config, Steam identities and addresses, Steam hardware detection and the device profile selector, the on-screen keyboard. Depends on nothing else in the plugin. |
 | `OnlineSocketsSteam` | `PostConfigInit` | `ISocketSubsystem`, `UNetDriver` and `UNetConnection` over `ISteamNetworkingSockets` or `ISteamNetworkingMessages`. |
 | `OnlineServicesSteam` | `PostConfigInit` | The OSSv2 services themselves, the Steam callback and call-result dispatcher, and typed wrappers over the Steam interfaces. |
 
@@ -104,8 +104,10 @@ cannot be undone. An integration that ties the API's lifetime to a session — i
 starts and shutting down when it ends — works exactly once in the editor and then has to be restarted,
 which is why so many of them are packaged-build-only.
 
-This plugin does not do that. `SteamworksCommon` owns the API for the whole process: it is brought up
-once, in a module that loads at `EarliestPossible`, and it is taken down only as the process exits.
+This plugin does not do that. The API belongs to the whole process: it comes up once and
+`SteamworksCommon` takes it down only as the process exits. A build without the editor brings it up as
+`SteamworksCommon` starts; an editor build brings it up with the first online services instance and its
+settings, so a Steam client started after that needs the editor restarted.
 Everything above it — services, lobbies, sockets, the net driver — is created and destroyed freely
 around an API that stays up. So a PIE session ending takes down the lobby and the connections, and
 leaves Steam itself running, ready for the next one.
@@ -293,6 +295,23 @@ the same pair on `UIpNetDriver` — the dispatch reads until the sockets are emp
 | `bVerifyAuthTicketsOnGameServer` | `True` | The game server verifies tickets itself through `BeginAuthSession`. Set to `False` to issue Web API tickets that only a backend can verify. |
 | `WebApiIdentity` | — | Identity a Web API ticket is bound to; your backend has to pass the same string. |
 
+### Device profile from the Steam hardware
+
+On Steam hardware the game starts on the device profile named after it — `SteamDeck`, `SteamMachine` or
+`SteamFrame` — when `DeviceProfiles.ini` defines one. `SteamworksCommon` is a device profile selector; turn it on in
+the game's `DefaultEngine.ini`:
+
+```ini
+[DeviceProfileManager]
+DeviceProfileSelectionModule="SteamworksCommon"
+```
+
+Supporting another Steam device then takes only a `[SteamMachine DeviceProfile]` section. The engine asks the
+selector after `-DeviceProfile=` and `dp.Override`, so both still win. Anywhere else — a device with no profile of its
+own, a device this build predates, the editor, a dedicated server, a process Steam cannot be asked from — the answer
+is the platform's own selector's (`WindowsDeviceProfileSelector`, `LinuxDeviceProfileSelector`; the platform name on
+Mac).
+
 ### Lobby attributes
 
 OSSv2 addresses lobby attributes by schema, and Steam addresses them by string key, so the two are
@@ -391,7 +410,9 @@ a game does not have to do either by hand.
   allowed to start a second attempt. Restart the process.
 - **Steam Deck detection is telemetry-shaped.** `IsRunningOnSteamDeck` was removed in SDK 1.65;
   `FSteamDeviceInfo` exposes `IsRunningOnSteamHardware` (telemetry) and `GetSteamHardwareDefaultConfig`
-  (what you should actually branch on).
+  (what you should actually branch on in code). The game starts on a device profile named after the hardware,
+  which config can add for a new device without a rebuild; see
+  [Device profile from the Steam hardware](#device-profile-from-the-steam-hardware).
 
 ## Contributing
 

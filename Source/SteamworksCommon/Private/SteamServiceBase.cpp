@@ -3,7 +3,9 @@
 #include "SteamServiceBase.h"
 
 // Project
+#include "SteamClientService.h"
 #include "SteamInterfaces.h"
+#include "SteamServerService.h"
 #include "SteamworksCommonLogChannels.h"
 #include "SteamworksCommonModule.h"
 
@@ -12,6 +14,7 @@
 #include "HAL/PlatformProcess.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Online/OnlineConfig.h"
 
 THIRD_PARTY_INCLUDES_START
 #include "steam/steam_api.h"
@@ -74,6 +77,48 @@ namespace PoFigGames::Steam
 
 	/** Port the engine falls back to when neither the command line nor the ini names one; BaseEngine.ini [URL]. */
 	constexpr int32 DefaultGamePort { 7777 };
+
+
+	/** Brings one Steamworks API up, or joins it when it is already running. */
+	template<typename ServiceType>
+	static TSharedPtr<ServiceType> AcquireSteamService(const FSteamPlatformConfig& Config)
+	{
+		check(IsInGameThread());
+
+		auto& ServiceSlot = Private::GetSteamServiceSlot(ServiceType::Api);
+
+		if (ServiceSlot.IsValid())
+		{
+			if (!ServiceSlot->IsValid())
+			{
+				// The API is brought up at most once per process: this one either never came up or has since
+				// been shut down, and the SDK offers no supported way back.
+				UE_LOG(LogSteamService, Error, TEXT("The Steamworks API is not running and cannot be initialized again in this process"));
+				return nullptr;
+			}
+
+			if (ServiceSlot->GetSteamAppId() != Config.SteamAppId)
+			{
+				UE_LOG(LogSteamService, Warning, TEXT("Steam API is already running for app id %d, the requested %d is ignored"),
+					ServiceSlot->GetSteamAppId(), Config.SteamAppId);
+			}
+
+			return StaticCastSharedPtr<ServiceType>(ServiceSlot);
+		}
+
+		auto Service = MakeShared<ServiceType>();
+
+		// A service which failed to come up is kept as well, so that the attempt is made once: retrying would
+		// either call the API up a second time or bring it back after the failing path had shut it down.
+		ServiceSlot = Service;
+
+		if (!Service->Init(Config))
+		{
+			return nullptr;
+		}
+
+		return Service;
+	}
 
 
 	bool FSteamServiceBase::CanCleanUp() const
@@ -227,6 +272,32 @@ namespace PoFigGames::Steam
 		}
 
 		return nullptr;
+	}
+
+	FSteamPlatformConfig LoadSteamPlatformConfig()
+	{
+		// The sections FOnlineServicesCommon::LoadConfig reads for the default instance outside the editor.
+		UE::Online::FOnlineConfigProviderGConfig ConfigProvider { GEngineIni };
+		FSteamPlatformConfig Config { };
+		UE::Online::LoadConfig(ConfigProvider, { TEXT("OnlineServices"), TEXT("OnlineServices.Steam") }, Config);
+
+		return Config;
+	}
+
+	void StartSteamServices(const FSteamPlatformConfig& Config)
+	{
+		const bool bIsDedicatedServer { IsRunningDedicatedServer() };
+
+		const auto ClientService = bIsDedicatedServer
+			? TSharedPtr<FSteamClientService> { }
+			: AcquireSteamService<FSteamClientService>(Config);
+
+		const auto ServerService = bIsDedicatedServer || (ClientService.IsValid() && Config.bInitServerOnClient)
+			? AcquireSteamService<FSteamServerService>(Config)
+			: TSharedPtr<FSteamServerService> { };
+
+		UE_CLOG(!bIsDedicatedServer && Config.bInitServerOnClient && ClientService.IsValid() && !ServerService.IsValid(),
+			LogSteamService, Warning, TEXT("Failed to initialize the Steam game server API, hosting is not available"));
 	}
 
 	void SetSteamServerDetails(const FSteamServerDetails& ServerDetails)

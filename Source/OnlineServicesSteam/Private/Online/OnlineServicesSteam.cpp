@@ -5,8 +5,10 @@
 // Project
 #include "OnlineServicesSteamLogChannels.h"
 #include "OnlineSocketsSteamModule.h"
+#include "SteamClientService.h"
 #include "SteamNetAddress.h"
 #include "SteamPlatformConfig.h"
+#include "SteamServerService.h"
 #include "Online/AchievementsSteam.h"
 #include "Online/AuthSteam.h"
 #include "Online/LeaderboardsSteam.h"
@@ -18,8 +20,15 @@
 #include "Online/StatsSteam.h"
 #include "Online/UserFileSteam.h"
 #include "Online/UserInfoSteam.h"
-#include "Steam/SteamClientService.h"
-#include "Steam/SteamServerService.h"
+
+
+namespace UE::Online::Meta
+{
+	BEGIN_ONLINE_STRUCT_META(PoFigGames::Steam::FSteamCallConfig)
+		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamCallConfig, RequestTimeoutSeconds),
+		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamCallConfig, BackendRequestTimeoutSeconds)
+	END_ONLINE_STRUCT_META()
+}
 
 
 namespace PoFigGames::Online
@@ -31,35 +40,20 @@ namespace PoFigGames::Online
 
 	bool FOnlineServicesSteam::PreInit()
 	{
+	#if WITH_EDITOR
+		// The editor brings the APIs up for the first instance with its settings; a build without it does so as
+		// SteamworksCommon starts.
+		Steam::FSteamPlatformConfig SteamConfig { };
 		LoadConfig(SteamConfig);
+		Steam::StartSteamServices(SteamConfig);
+	#endif
 
-		// A dedicated server only ever brings up the game server API; a client brings up the client API and,
-		// when it hosts, the game server one as well. Which services this instance holds is the single answer
-		// to "what role is this instance in": nothing below asks the environment about it a second time.
-		// The services are process wide, so a second instance joins the APIs which are already running.
-		if (IsRunningDedicatedServer())
-		{
-			ServerService = Steam::AcquireSteamService<Steam::FSteamServerService>(SteamConfig);
-		}
-		else
-		{
-			ClientService = Steam::AcquireSteamService<Steam::FSteamClientService>(SteamConfig);
-
-			if (ClientService.IsValid() && SteamConfig.bInitServerOnClient)
-			{
-				ServerService = Steam::AcquireSteamService<Steam::FSteamServerService>(SteamConfig);
-
-				if (!ServerService.IsValid())
-				{
-					// The client half is up, so the instance still works; it just cannot host.
-					UE_LOG(LogOnlineServicesSteam, Warning, TEXT("Failed to initialize the Steam game server API, hosting is not available"));
-				}
-			}
-		}
+		ClientService = Steam::GetSteamService<Steam::FSteamClientService>();
+		ServerService = Steam::GetSteamService<Steam::FSteamServerService>();
 
 		if (!ClientService.IsValid() && !ServerService.IsValid())
 		{
-			UE_LOG(LogOnlineServicesSteam, Error, TEXT("Failed to initialize a Steamworks Service"));
+			UE_LOG(LogOnlineServicesSteam, Error, TEXT("No Steamworks API is running in this process"));
 			ReleaseSteamServices();
 
 			return false;
@@ -68,7 +62,9 @@ namespace PoFigGames::Online
 		// Steam sockets are optional: with them disabled the game keeps the engine's own socket subsystem.
 		// When they are wanted, the transport module is asked for the one subsystem of this process rather
 		// than made another: it registers under a name the engine keeps a single entry for.
-		if (SteamConfig.bUseSteamTransport)
+		const auto RunningConfig = Steam::GetRunningSteamConfig();
+
+		if (RunningConfig->bUseSteamTransport)
 		{
 			if (FString Error; !FOnlineSocketsSteamModule::Get().EnsureSocketSubsystem(Error))
 			{
@@ -253,31 +249,4 @@ namespace PoFigGames::Online
 		UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FOnlineServicesSteam::GetResolvedConnectString] Failed: Not valid lobby id found. User [%s]"), *ToLogString(Params.LocalAccountId));
 		return UE::Online::TOnlineResult<UE::Online::FGetResolvedConnectString>(UE::Online::Errors::InvalidParams());
 	}
-}
-
-namespace UE::Online::Meta
-{
-	BEGIN_ONLINE_STRUCT_META(PoFigGames::Steam::FSteamCallConfig)
-		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamCallConfig, RequestTimeoutSeconds),
-		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamCallConfig, BackendRequestTimeoutSeconds)
-	END_ONLINE_STRUCT_META()
-
-	BEGIN_ONLINE_STRUCT_META(PoFigGames::Steam::FSteamPlatformConfig)
-		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, bUseSteamTransport),
-		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, bOverrideDefaultSubsystem),
-		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, bUseSymmetricConnect),
-		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, Transport),
-		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, bRelaunchInSteam),
-		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, bInitServerOnClient),
-		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, bUseRelay),
-		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, bVACEnabled),
-		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, bAdvertiseServer),
-		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, ServerName),
-		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, GameServerQueryPort),
-		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, SteamAppId),
-		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, ProductName),
-		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, GameDirectory),
-		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, GameVersion),
-		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, GameDescription)
-	END_ONLINE_STRUCT_META()
 }

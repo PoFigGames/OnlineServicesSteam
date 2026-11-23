@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Misc/App.h"
 #include "Misc/EngineVersion.h"
+#include "Online/OnlineMeta.h"
 
 
 namespace PoFigGames::Steam
@@ -137,4 +138,33 @@ namespace PoFigGames::Steam
 		/** Free text the server browser shows next to the server. */
 		FString GameDescription { TEXT("Game Description") };
 	};
+
+	/**
+	 * The settings in [OnlineServices] and [OnlineServices.Steam], read the way the default online services instance
+	 * reads them outside the editor.
+	 */
+	STEAMWORKSCOMMON_API FSteamPlatformConfig LoadSteamPlatformConfig();
+}
+
+
+namespace UE::Online::Meta
+{
+	BEGIN_ONLINE_STRUCT_META(PoFigGames::Steam::FSteamPlatformConfig)
+		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, bUseSteamTransport),
+		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, bOverrideDefaultSubsystem),
+		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, bUseSymmetricConnect),
+		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, Transport),
+		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, bRelaunchInSteam),
+		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, bInitServerOnClient),
+		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, bUseRelay),
+		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, bVACEnabled),
+		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, bAdvertiseServer),
+		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, ServerName),
+		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, GameServerQueryPort),
+		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, SteamAppId),
+		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, ProductName),
+		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, GameDirectory),
+		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, GameVersion),
+		ONLINE_STRUCT_FIELD(PoFigGames::Steam::FSteamPlatformConfig, GameDescription)
+	END_ONLINE_STRUCT_META()
 }

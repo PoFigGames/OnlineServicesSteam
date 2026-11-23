@@ -23,7 +23,7 @@ namespace PoFigGames::Steam
 		FSteamClientService() = default;
 
 		/** The API is shut down here rather than in the base, which must not call a virtual while destructing. */
-		ONLINESERVICESSTEAM_API virtual ~FSteamClientService() override;
+		STEAMWORKSCOMMON_API virtual ~FSteamClientService() override;
 
 		/** Valid only while the service is initialized. */
 		const FSteamClientInterfaces& GetInterfaces() const { return Interfaces; }
@@ -31,8 +31,8 @@ namespace PoFigGames::Steam
 	protected:
 		FSteamClientInterfaces Interfaces { };
 
-		ONLINESERVICESSTEAM_API virtual bool InternalInit() override;
-		ONLINESERVICESSTEAM_API virtual void InternalShutdown() override;
-		ONLINESERVICESSTEAM_API virtual void InternalPumpDispatch() const override;
+		STEAMWORKSCOMMON_API virtual bool InternalInit() override;
+		STEAMWORKSCOMMON_API virtual void InternalShutdown() override;
+		STEAMWORKSCOMMON_API virtual void InternalPumpDispatch() const override;
 	};
 }

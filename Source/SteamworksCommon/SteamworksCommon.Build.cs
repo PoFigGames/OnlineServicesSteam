@@ -118,6 +118,8 @@ public class SteamworksCommon : ModuleRules
             [
                 "Core",
                 "CoreOnline",
+                "Engine",
+                "OnlineServicesInterface",
                 "Sockets",
             ]
         );
@@ -125,7 +127,7 @@ public class SteamworksCommon : ModuleRules
         PrivateDependencyModuleNames.AddRange(
             [
                 "CoreUObject",
-                "Engine"
+                "OnlineServicesCommon"
             ]
         );
 

@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "IDeviceProfileSelectorModule.h"
 #include "Modules/ModuleManager.h"
 
 #ifndef STEAM_CLIENT_LIBRARY_IS_DYNAMIC
@@ -20,8 +21,14 @@
  * @class FSteamworksCommonModule
  *
  * @brief Loads and unloads the Steamworks libraries this process links against.
+ *
+ * In a build without the editor it also brings the Steamworks APIs up as it starts, the earliest point the plugin has.
+ *
+ * It is a device profile selector too, named in [DeviceProfileManager] DeviceProfileSelectionModule: Steam hardware
+ * (SteamDeck, SteamMachine, SteamFrame) gets the profile named after it when DeviceProfiles.ini defines one, and
+ * anything else gets what the platform's own selector answers.
  */
-class FSteamworksCommonModule : public IModuleInterface
+class FSteamworksCommonModule : public IDeviceProfileSelectorModule
 {
 public:
 	FSteamworksCommonModule() = default;
@@ -29,6 +36,10 @@ public:
 
 	virtual void StartupModule() override;
     virtual void ShutdownModule() override;
+
+#pragma region IDeviceProfileSelectorModule
+	virtual const FString GetRuntimeDeviceProfileName() override;
+#pragma endregion IDeviceProfileSelectorModule
 
 	/**
 	 * The Steamworks libraries are linked once for the life of the process, so this module cannot be reloaded.

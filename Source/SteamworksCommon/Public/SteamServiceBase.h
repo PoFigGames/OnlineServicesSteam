@@ -156,49 +156,27 @@ namespace PoFigGames::Steam
 	STEAMWORKSCOMMON_API void SetSteamServerDetails(const FSteamServerDetails& ServerDetails);
 
 	/**
-	 * Acquires the service of one Steamworks API, bringing the API up on the first acquisition and joining it
-	 * on every later one. The returned handle is for using the API, not for owning it: the API stays up until
-	 * the process shuts down.
+	 * The service of one Steamworks API that is already running. Never brings an API up.
 	 *
-	 * @return The service, or null when the API could not be initialized.
+	 * @return The service, or null when this API is not running in this process.
 	 */
 	template<typename ServiceType>
-	TSharedPtr<ServiceType> AcquireSteamService(const FSteamPlatformConfig& Config)
+	TSharedPtr<ServiceType> GetSteamService()
 	{
 		check(IsInGameThread());
 
-		auto& ServiceSlot = Private::GetSteamServiceSlot(ServiceType::Api);
+		const auto& ServiceSlot = Private::GetSteamServiceSlot(ServiceType::Api);
 
-		if (ServiceSlot.IsValid())
-		{
-			if (!ServiceSlot->IsValid())
-			{
-				// The API is brought up at most once per process: this one either never came up or has since
-				// been shut down, and the SDK offers no supported way back.
-				UE_LOG(LogSteamService, Error, TEXT("The Steamworks API is not running and cannot be initialized again in this process"));
-				return nullptr;
-			}
-
-			if (ServiceSlot->GetSteamAppId() != Config.SteamAppId)
-			{
-				UE_LOG(LogSteamService, Warning, TEXT("Steam API is already running for app id %d, the requested %d is ignored"),
-					ServiceSlot->GetSteamAppId(), Config.SteamAppId);
-			}
-
-			return StaticCastSharedPtr<ServiceType>(ServiceSlot);
-		}
-
-		auto Service = MakeShared<ServiceType>();
-
-		// A service which failed to come up is kept as well, so that the attempt is made once: retrying would
-		// either call the API up a second time or bring it back after the failing path had shut it down.
-		ServiceSlot = Service;
-
-		if (!Service->Init(Config))
-		{
-			return nullptr;
-		}
-
-		return Service;
+		return ServiceSlot.IsValid() && ServiceSlot->IsValid() ? StaticCastSharedPtr<ServiceType>(ServiceSlot) : nullptr;
 	}
+
+	/**
+	 * Brings up the Steamworks APIs the role of this process needs: the game server API on a dedicated server, the
+	 * client API anywhere else and the game server one beside it when bInitServerOnClient asks for it. An API that
+	 * is already running is joined, one that failed is not tried again.
+	 *
+	 * The only place an API comes up. In a build without the editor SteamworksCommon calls it as it starts; in an
+	 * editor build every online services instance calls it with its own settings and the first one decides.
+	 */
+	STEAMWORKSCOMMON_API void StartSteamServices(const FSteamPlatformConfig& Config);
 }

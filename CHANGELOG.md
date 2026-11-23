@@ -15,8 +15,13 @@ against, but not yet proven against live Steam.
 
 ### Added
 
+- On Steam hardware the game starts on the device profile named after it (`SteamDeck`, `SteamMachine`,
+  `SteamFrame`) when one is defined: `SteamworksCommon` is a device profile selector, turned on with
+  `[DeviceProfileManager] DeviceProfileSelectionModule="SteamworksCommon"`. `-DeviceProfile=` and `dp.Override`
+  still win, and anywhere else the platform's own selector decides. In a build without the editor the
+  Steamworks APIs come up as `SteamworksCommon` starts.
 - Play In Editor support: lobbies, invitations and travel to the host work from inside the editor,
-  session after session, because `SteamworksCommon` owns the Steamworks API for the life of the process
+  session after session, because the Steamworks API is brought up once and kept for the life of the process
   rather than for the life of a session. The Steam session itself ends only when the editor closes.
 - OSSv2 services over the Steamworks SDK v1.65: `IAuth`, `ILobbies`, `IPresence`, `ISocial`,
   `IUserInfo`, `IAchievements`, `IStats`, `ILeaderboards`, `IUserFile`, `IPrivileges`.

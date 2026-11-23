@@ -13,19 +13,6 @@
 class FOnlineServicesSteamModule final : public IModuleInterface
 {
 public:
-	FOnlineServicesSteamModule() = default;
-	virtual ~FOnlineServicesSteamModule() override = default;
-
-	ONLINESERVICESSTEAM_API virtual void StartupModule() override;
-	ONLINESERVICESSTEAM_API virtual void ShutdownModule() override;
-
-	/**
-	 * The Steamworks libraries are linked once for the life of the process, so this module cannot be reloaded.
-	 */
-	virtual bool SupportsDynamicReloading() override { return false; }
-
-	ONLINESERVICESSTEAM_API static int GetRegistryPriority();
-
 	/**
 	 * Convenience accessor for this module.
 	 * Do not reach for it while the process is tearing down; by then it may be gone.
@@ -46,6 +33,19 @@ public:
 	{
 		return FModuleManager::Get().IsModuleLoaded(TEXT("OnlineServicesSteam"));
 	}
+
+	/**
+	 * The Steamworks libraries are linked once for the life of the process, so this module cannot be reloaded.
+	 */
+	virtual bool SupportsDynamicReloading() override { return false; }
+
+	FOnlineServicesSteamModule() = default;
+	virtual ~FOnlineServicesSteamModule() override = default;
+
+#pragma region IModuleInterface
+	ONLINESERVICESSTEAM_API virtual void StartupModule() override;
+	ONLINESERVICESSTEAM_API virtual void ShutdownModule() override;
+#pragma endregion IModuleInterface
+
+	ONLINESERVICESSTEAM_API static int GetRegistryPriority();
 };
-
-

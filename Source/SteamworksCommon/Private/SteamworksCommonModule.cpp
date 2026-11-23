@@ -3,11 +3,14 @@
 
 #include "SteamworksCommonModule.h"
 
+#include "SteamDeviceInfo.h"
 #include "SteamServiceBase.h"
 #include "SteamworksCommonLogChannels.h"
 
+#include "DeviceProfiles/DeviceProfile.h"
 #include "HAL/PlatformProcess.h"
 #include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/Paths.h"
 
 
@@ -16,6 +19,12 @@ void FSteamworksCommonModule::StartupModule()
 	// The libraries are linked before anything else runs, so a module which comes up later can call the
 	// Steamworks APIs without checking whether they are there yet.
 	LoadSteamModules();
+
+#if !WITH_EDITOR
+	// The editor leaves this to its online services instances, see StartSteamServices.
+	const auto Config = PoFigGames::Steam::LoadSteamPlatformConfig();
+	PoFigGames::Steam::StartSteamServices(Config);
+#endif
 }
 
 void FSteamworksCommonModule::ShutdownModule()
@@ -26,6 +35,47 @@ void FSteamworksCommonModule::ShutdownModule()
 
 	UnloadSteamModules();
 }
+
+const FString FSteamworksCommonModule::GetRuntimeDeviceProfileName()
+{
+	// The engine asks more than once; the answer is the one Steam gave first, as with the platform selectors.
+	static FString ProfileName { };
+
+	if (ProfileName.IsEmpty())
+	{
+		const auto DeviceInfo = PoFigGames::Steam::GetSteamDeviceInfo();
+		const auto HardwareName = PoFigGames::Steam::LexToString(DeviceInfo.Hardware);
+		const auto ProfileSection = FString::Printf(TEXT("%s %s"), HardwareName, *UDeviceProfile::StaticClass()->GetName());
+
+	#if PLATFORM_WINDOWS
+		const auto PlatformSelector = FModuleManager::LoadModulePtr<IDeviceProfileSelectorModule>(TEXT("WindowsDeviceProfileSelector"));
+	#elif PLATFORM_LINUX
+		const auto PlatformSelector = FModuleManager::LoadModulePtr<IDeviceProfileSelectorModule>(TEXT("LinuxDeviceProfileSelector"));
+	#else
+		// Mac has no selector of its own, and the engine takes the platform name without one.
+		IDeviceProfileSelectorModule* PlatformSelector { nullptr };
+	#endif
+
+		// Without the section the engine would make an empty profile of that name and lose the platform's one.
+		if (GConfig->DoesSectionExist(*ProfileSection, GDeviceProfilesIni))
+		{
+			ProfileName = HardwareName;
+		}
+		else if (PlatformSelector != nullptr)
+		{
+			ProfileName = PlatformSelector->GetRuntimeDeviceProfileName();
+		}
+		else
+		{
+			ProfileName = FPlatformProperties::PlatformName();
+		}
+
+		UE_LOG(LogSteamService, Log, TEXT("Steam hardware [%s], device profile [%s]"), HardwareName, *ProfileName);
+	}
+
+	return ProfileName;
+}
+
 
 bool FSteamworksCommonModule::AreSteamDllsLoaded() const
 {

@@ -12,11 +12,10 @@ namespace PoFigGames::Steam
 	 *
 	 * @brief Steam hardware the game is running on, as Steam reports it.
 	 *
-	 * Meant for telemetry, support and diagnostics. Valve asks that a game not decide what it does from
-	 * this: a build which turns features on for the devices it knows by name behaves wrongly on the ones
-	 * released after it, which report a kind this build has never heard of. Decisions belong to the
-	 * questions which describe the situation instead: the suggested configuration below, whether the game
-	 * runs in Big Picture, in VR, or under Proton.
+	 * The SteamworksCommon device profile selector picks the profile named after it. Valve asks that a
+	 * game not branch on this in code: a device released after the build reports Unknown, so a decision
+	 * written against the known names misses it. A profile in config is added without rebuilding; for
+	 * anything else, ask the suggested configuration below, Big Picture, VR or Proton.
 	 */
 	enum class ESteamHardware : uint8
 	{

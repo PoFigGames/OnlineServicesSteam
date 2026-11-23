@@ -62,8 +62,6 @@ namespace PoFigGames::Online
 		FOnlineAccountIdRegistrySteam& GetAccountIdRegistry() const { return *AccountIdRegistry; }
 		FOnlineAccountIdRegistrySteam& GetAccountIdRegistry() { return *AccountIdRegistry; }
 
-		const Steam::FSteamPlatformConfig& GetSteamConfig() const { return SteamConfig; }
-
 		static const TCHAR* GetServiceConfigNameStatic() { return TEXT("Steam"); }
 
 	protected:
@@ -75,8 +73,7 @@ namespace PoFigGames::Online
 		 */
 		TSharedPtr<Steam::FSteamClientService> ClientService { nullptr };
 		TSharedPtr<Steam::FSteamServerService> ServerService { nullptr };
-		Steam::FSteamPlatformConfig SteamConfig { };
-		Steam::FSteamCallConfig     CallConfig { };
+		Steam::FSteamCallConfig CallConfig { };
 
 		FOnlineAccountIdRegistrySteam* AccountIdRegistry { nullptr };
 

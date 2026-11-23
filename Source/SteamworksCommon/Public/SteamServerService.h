@@ -23,7 +23,7 @@ namespace PoFigGames::Steam
 		FSteamServerService() = default;
 
 		/** The API is shut down here rather than in the base, which must not call a virtual while destructing. */
-		ONLINESERVICESSTEAM_API virtual ~FSteamServerService() override;
+		STEAMWORKSCOMMON_API virtual ~FSteamServerService() override;
 
 		int32 GetQueryPort() const { return QueryPort; }
 
@@ -35,8 +35,8 @@ namespace PoFigGames::Steam
 
 		int32 QueryPort { -1 };
 
-		ONLINESERVICESSTEAM_API virtual bool InternalInit() override;
-		ONLINESERVICESSTEAM_API virtual void InternalShutdown() override;
-		ONLINESERVICESSTEAM_API virtual void InternalPumpDispatch() const override;
+		STEAMWORKSCOMMON_API virtual bool InternalInit() override;
+		STEAMWORKSCOMMON_API virtual void InternalShutdown() override;
+		STEAMWORKSCOMMON_API virtual void InternalPumpDispatch() const override;
 	};
 }

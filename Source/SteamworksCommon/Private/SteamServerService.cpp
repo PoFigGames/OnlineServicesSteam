@@ -3,8 +3,8 @@
 #include "SteamServerService.h"
 
 // Project
-#include "OnlineServicesSteamLogChannels.h"
 #include "SteamPlatformConfig.h"
+#include "SteamworksCommonLogChannels.h"
 
 // Engine
 #include "Misc/CommandLine.h"
@@ -47,11 +47,11 @@ namespace PoFigGames::Steam
 		// ends the process when it does not fit. The game port is clamped the same way, one layer down.
 		if (QueryPort <= 0 || QueryPort > MAX_uint16)
 		{
-			UE_LOG(LogOnlineServicesSteam, Warning, TEXT("Query port %d is not a usable port, falling back to %d"), QueryPort, DefaultQueryPort);
+			UE_LOG(LogSteamService, Warning, TEXT("Query port %d is not a usable port, falling back to %d"), QueryPort, DefaultQueryPort);
 			QueryPort = DefaultQueryPort;
 		}
 
-		UE_LOG(LogOnlineServicesSteam, Verbose, TEXT("Bringing the game server up on 0x%08X, game port %d, query port %d"), LocalServerIP, GamePort, QueryPort);
+		UE_LOG(LogSteamService, Verbose, TEXT("Bringing the game server up on 0x%08X, game port %d, query port %d"), LocalServerIP, GamePort, QueryPort);
 
 		const EServerMode ServerMode = SteamServiceConfig.bVACEnabled ? eServerModeAuthenticationAndSecure : eServerModeAuthentication;
 		switch (SteamErrMsg OutErrMsg; SteamGameServer_InitEx(LocalServerIP, IntCastChecked<uint16>(GamePort), IntCastChecked<uint16>(QueryPort), ServerMode, TCHAR_TO_UTF8(*SteamServiceConfig.GameVersion), &OutErrMsg))
@@ -59,16 +59,16 @@ namespace PoFigGames::Steam
 			case k_ESteamAPIInitResult_OK:
 				break;
 			case k_ESteamAPIInitResult_NoSteamClient:
-				UE_LOG(LogOnlineServicesSteam, Error, TEXT("SteamGameServer_InitEx failed: No Steam running (%hs)"), OutErrMsg);
+				UE_LOG(LogSteamService, Error, TEXT("SteamGameServer_InitEx failed: No Steam running (%hs)"), OutErrMsg);
 				return false;
 			case k_ESteamAPIInitResult_VersionMismatch:
-				UE_LOG(LogOnlineServicesSteam, Error, TEXT("SteamGameServer_InitEx failed: Steam version mismatch (%hs)"), OutErrMsg);
+				UE_LOG(LogSteamService, Error, TEXT("SteamGameServer_InitEx failed: Steam version mismatch (%hs)"), OutErrMsg);
 				return false;
 			case k_ESteamAPIInitResult_FailedGeneric:
-				UE_LOG(LogOnlineServicesSteam, Error, TEXT("SteamGameServer_InitEx failed: Generic failure (%hs)"), OutErrMsg);
+				UE_LOG(LogSteamService, Error, TEXT("SteamGameServer_InitEx failed: Generic failure (%hs)"), OutErrMsg);
 				return false;
 			default:
-				UE_LOG(LogOnlineServicesSteam, Error, TEXT("SteamGameServer_InitEx failed: Unknown error (%hs)"), OutErrMsg);
+				UE_LOG(LogSteamService, Error, TEXT("SteamGameServer_InitEx failed: Unknown error (%hs)"), OutErrMsg);
 				return false;
 		}
 
@@ -103,7 +103,7 @@ namespace PoFigGames::Steam
 
 		PublishSteamServerInterfaces(&Interfaces);
 
-		UE_LOG(LogOnlineServicesSteam, Log, TEXT("[AppId: %d] Game Server API initialized"), GetSteamAppId());
+		UE_LOG(LogSteamService, Log, TEXT("[AppId: %d] Game Server API initialized"), GetSteamAppId());
 
 		return true;
 	}
