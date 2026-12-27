@@ -41,7 +41,7 @@ the one thing it costs.
 
 | | |
 |---|---|
-| Unreal Engine | 5.8 (built and run against 5.8.3) |
+| Unreal Engine | 5.8 (built and run against 5.8.3, and against 5.9.1) |
 | Steamworks SDK | v1.65, downloaded separately — see [Steamworks SDK](#steamworks-sdk) |
 | Platforms | Win64, Mac, Linux |
 | Engine plugins | `OnlineServices`, `OnlineSubsystemUtils` (both ship with the engine) |
@@ -52,9 +52,9 @@ build a Play In Editor world gets an instance named after its world context; eve
 world outside the editor, gets the unnamed one. The transport asks through this mapping so that it reaches
 the same instance the game signed in to, and never creates one of its own.
 
-No other engine version has been built, so treat anything below 5.8 as untried. What the plugin needs from
-that module is older than its own history: `GetServices(const UWorld*, EOnlineServices)` is there in the
-`5.4.0-release` tag, and `GetServicesInstanceName(const UWorld*)`, which this plugin calls, from
+No older engine version has been built, so treat anything below 5.8 as untried. What the plugin needs
+from that module is older than its own history: `GetServices(const UWorld*, EOnlineServices)` is there
+in the `5.4.0-release` tag, and `GetServicesInstanceName(const UWorld*)`, which this plugin calls, from
 `5.5.0-release` onward — checked against the engine's release tags on 2026-09-16. There is nothing to
 configure and no version to special-case.
 
@@ -76,7 +76,7 @@ alone.
 |---|---|---|
 | `IAuth` | `ISteamUser`, `ISteamGameServer` | Login, auth tickets, `BeginAuthSession` on the host or Web API tickets for a backend. |
 | `ILobbies` | `ISteamMatchmaking` | Create, search, join, invite, attributes, member attributes, lobby chat, game server binding. |
-| `IPresence` | `ISteamFriends` | Rich presence, presence of friends. |
+| `IPresence` | `ISteamFriends` | Rich presence, presence of friends. See the limits under [Known limitations](#known-limitations). |
 | `ISocial` | `ISteamFriends` | Friends list, relationships, blocking, the friends overlay. |
 | `IUserInfo` | `ISteamFriends`, `ISteamUtils` | Persona data and avatars, cached to disk in all three Steam sizes. |
 | `IAchievements` | `ISteamUserStats` | Query, unlock, progress. |
@@ -407,8 +407,13 @@ a game does not have to do either by hand.
   from its cache until then: the host sees them come and leave at once.
 - **An invitation accepted while the game is closed needs a setting in Steamworks.** Steam puts
   `+connect_lobby <id>` on the command line unless the app is set to hand it over through
-  `ISteamApps::GetLaunchCommandLine`. A build made with `UE_COMMAND_LINE_USES_ALLOW_LIST` never sees it on
-  the command line: the engine keeps only arguments written as `-name` or `-name=value`.
+  `ISteamApps::GetLaunchCommandLine`: *Use launch command line*, under Installation > General. A build made
+  with `UE_COMMAND_LINE_USES_ALLOW_LIST` never sees it on the command line: the engine keeps only arguments
+  written as `-name` or `-name=value`.
+- **Rich presence is short, and its limits are bytes.** Steam takes a key of up to 63 bytes and a value of up
+  to 255, and text travels as UTF-8, so a value holds 127 Cyrillic letters. A key or a value over the limit is
+  left out with a warning in the log and the rest is published. The status string is a rich presence
+  localisation token declared in Steamworks; one which is not declared shows as nothing.
 - **A PIE session does not end your Steam session.** The Steamworks API is a process singleton and is
   only shut down as the process exits, which is what makes repeated PIE sessions work at all; the price
   is that Steam goes on showing you as in-game until the editor closes. See
