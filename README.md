@@ -12,10 +12,10 @@ And it runs **in Play In Editor** — lobbies, invitations, travel to the host, 
 without restarting the editor. See [Play In Editor](#play-in-editor) for why that is unusual, and for
 the one thing it costs.
 
-> **Status: 0.9, pre-release.** Feature complete and built daily against a game in development, but not
-> yet proven against live Steam on more than one machine. While the version is below 1.0 the API is not
-> stable and nothing is deprecated before it changes. [CHANGELOG.md](CHANGELOG.md) lists what has and
-> has not been verified.
+> **Status: 0.9.1, pre-release.** Feature complete and built daily against a game in development. Lobbies,
+> invitations and travel over the relay have been run on live Steam between two machines; not everything
+> has. While the version is below 1.0 the API is not stable and nothing is deprecated before it changes.
+> [CHANGELOG.md](CHANGELOG.md) lists what has and has not been verified.
 
 ---
 
@@ -265,7 +265,7 @@ section; the header documents each one. The ones worth knowing about:
 | `bAdvertiseServer` | `True` | Whether the game server heartbeats to the master server and appears in the browser. |
 | `GameServerQueryPort` | `27015` | Port the master server queries the game server on. |
 | `RequestTimeoutSeconds` | `4.0` | How long a call into Steam may stay unanswered before it is failed. |
-| `BackendRequestTimeoutSeconds` | `30.0` | The same, for the calls that wait on a Steam backend rather than on the client beside you: verifying a ticket, and a game server's anonymous logon. |
+| `BackendRequestTimeoutSeconds` | `30.0` | The same, for the calls that wait on a Steam backend rather than on the client beside you: verifying a ticket, creating, finding or joining a lobby, and a game server's anonymous logon. |
 | `ServerName`, `ProductName`, `GameDirectory`, `GameVersion`, `GameDescription` | — | What the server browser shows and how Steam tells one game's servers from another's. |
 
 ### `[/Script/OnlineSocketsSteam.NetDriverSteam]`
@@ -400,6 +400,15 @@ a game does not have to do either by hand.
   attribute that is not in the schema cannot be read back.
 - **Member count and join policy are metadata.** Steam does not report either to a non-member, so the
   host publishes them; they are as fresh as the host's last update.
+- **An invitation-only lobby is guarded by the user who joins.** Steam lets anybody in who knows the id of
+  the lobby, so the plugin asks on the joining side whether an invitation came. A join through a friend and
+  `+connect_lobby` count as one, since Steam does not tell them from an accepted invitation. A user who saw
+  the lobby open within about five seconds before is only turned away after joining, because Steam answers
+  from its cache until then: the host sees them come and leave at once.
+- **An invitation accepted while the game is closed needs a setting in Steamworks.** Steam puts
+  `+connect_lobby <id>` on the command line unless the app is set to hand it over through
+  `ISteamApps::GetLaunchCommandLine`. A build made with `UE_COMMAND_LINE_USES_ALLOW_LIST` never sees it on
+  the command line: the engine keeps only arguments written as `-name` or `-name=value`.
 - **A PIE session does not end your Steam session.** The Steamworks API is a process singleton and is
   only shut down as the process exits, which is what makes repeated PIE sessions work at all; the price
   is that Steam goes on showing you as in-game until the editor closes. See

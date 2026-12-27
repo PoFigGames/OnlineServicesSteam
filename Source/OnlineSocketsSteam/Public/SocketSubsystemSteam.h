@@ -11,6 +11,7 @@
 
 class ISteamNetworkingSockets;
 class UNetConnectionSteam;
+class UNetDriver;
 class UNetDriverSteam;
 
 

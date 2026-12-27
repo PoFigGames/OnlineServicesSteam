@@ -17,6 +17,11 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/GameSession.h"
 #include "Misc/CommandLine.h"
+#include "UObject/Package.h"
+
+#if WITH_EDITOR
+#include "Net/Iris/ReplicationSystem/ReplicationSystemUtil.h"
+#endif // #if WITH_EDITOR
 
 
 UNetDriverSteam::UNetDriverSteam(const FObjectInitializer& ObjectInitializer)
@@ -39,6 +44,13 @@ bool UNetDriverSteam::IsNetResourceValid()
 {
 	return Socket != nullptr && (ServerConnection == nullptr || ServerConnection->GetConnectionState() == USOCK_Open);
 }
+
+#if WITH_EDITOR
+bool UNetDriverSteam::ShouldReplicateActor(AActor* Actor) const
+{
+	return !bHoldsActorsBack && Super::ShouldReplicateActor(Actor);
+}
+#endif // #if WITH_EDITOR
 
 void UNetDriverSteam::PublishServerDetails() const
 {
@@ -204,6 +216,14 @@ void UNetDriverSteam::OnConnectionCreated(uint32 ListenParentHandle, uint32 Sock
 			return;
 		}
 
+		// The engine keeps one connection per address, and over the relay that is the account: a second one would take the
+		// first one's place and break the removal of both. Checked on 2026-12-27.
+		if (const auto Superseded = FindClientConnectionForPeer(MakeShared<PoFigGames::Steam::FSteamNetAddress>(ConnectedAddr)))
+		{
+			UE_LOG(LogOnlineSocketsSteam, Log, TEXT("%s connected again; the connection it had is closed"), *ConnectedAddr.ToString(true));
+			Superseded->CleanUp();
+		}
+
 		const auto NewConnection = NewObject<UNetConnectionSteam>(GetTransientPackage(), NetConnectionClass);
 		check(NewConnection);
 
@@ -301,11 +321,26 @@ bool UNetDriverSteam::InitBase(bool bInitAsClient, FNetworkNotify* InNotify, con
 		return false;
 	}
 
+#if WITH_EDITOR
+	// The base driver offers Iris the actors that already play before it tells it the id of the play session, and Iris rejects
+	// every one of them. A session that starts listening late holds them back until the id is there. Checked on 2026-12-27.
+	const auto PlayedWorld = GetWorld();
+	bHoldsActorsBack = !bInitAsClient && IsUsingIrisReplication() && PlayedWorld && PlayedWorld->IsPlayInEditor();
+#endif // #if WITH_EDITOR
+
 	if (!UNetDriver::InitBase(bInitAsClient, InNotify, URL, bReuseAddressAndPort, Error))
 	{
 		UE_CLOG(Error.IsEmpty(), LogOnlineSocketsSteam, Warning, TEXT("The base net driver refused to initialise"));
 		return false;
 	}
+
+#if WITH_EDITOR
+	if (bHoldsActorsBack)
+	{
+		bHoldsActorsBack = false;
+		UE::Net::FReplicationSystemUtil::StartReplicatingActorsInWorldForNetDriver(PlayedWorld, this);
+	}
+#endif // #if WITH_EDITOR
 
 	FName SocketAddressType = NAME_None;
 

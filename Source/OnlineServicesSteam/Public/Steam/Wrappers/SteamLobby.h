@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "HAL/PlatformProperties.h"
 #include "Steam/SteamCallTraits.h"
 #include "Steam/SteamResult.h"
 #include "SteamInterfaces.h"
@@ -32,19 +33,20 @@ namespace PoFigGames::Steam
 	/**
 	 * The build of the game this client is running, as Steam knows it.
 	 *
-	 * Steam answers with zero for a build it did not install itself, which is every build run from the
-	 * editor or from a local folder. That makes the value usable as the identity of a build without any
-	 * help from the build configuration: a development build never matches a published one, two
-	 * published builds of different versions never match each other, and each beta branch has a build
-	 * of its own. Lobbies of a build a client cannot play with are therefore never shown to it.
+	 * Steam answers by app id, not by the program that asks: any program is told the build installed on this
+	 * machine, zero when there is none. Checked on 2026-12-27. The editor binaries, which run on uncooked content,
+	 * are therefore always zero here; a packaged build in a local folder cannot be told from the installed one.
 	 *
-	 * @return The build id, or zero when the game was not installed by Steam or the client API is absent.
+	 * That makes the value the identity of a build: two published versions never match each other, each beta
+	 * branch has a build of its own, and lobbies of a build a client cannot play with are never shown to it.
+	 *
+	 * @return The build id, or zero for the editor binaries, a game Steam did not install or an absent client API.
 	 */
 	inline int32 GetSteamAppBuildId()
 	{
 		auto AppsInterface = GetSteamInterface<ISteamApps>();
 
-		return AppsInterface != nullptr ? AppsInterface->GetAppBuildId() : 0;
+		return AppsInterface != nullptr && FPlatformProperties::RequiresCookedData() ? AppsInterface->GetAppBuildId() : 0;
 	}
 
 	/**
@@ -130,6 +132,9 @@ namespace PoFigGames::Steam
 		{
 			static constexpr TCHAR Name[] = TEXT("SteamCreateLobby");
 
+			/** Steam makes the lobby on its servers; see CSteamBackendOp. */
+			static constexpr bool bWaitsOnBackend { true };
+
 			using SteamCallbackMsgType = LobbyCreated_t;
 
 			struct Params
@@ -176,6 +181,9 @@ namespace PoFigGames::Steam
 		{
 			static constexpr TCHAR Name[] = TEXT("SteamJoinLobby");
 
+			/** Steam takes the user in on a round trip of its own; see CSteamBackendOp. */
+			static constexpr bool bWaitsOnBackend { true };
+
 			using SteamCallbackMsgType = LobbyEnter_t;
 
 			struct Params
@@ -201,14 +209,14 @@ namespace PoFigGames::Steam
 				return Interface->JoinLobby(In.LobbyId);
 			}
 
-			/** Converts the response, mapping a locked lobby and every refused entry onto an error. */
+			/**
+			 * Converts the response, mapping every refused entry onto an error.
+			 *
+			 * m_bLocked is no refusal: Steam lets anybody into an invitation-only lobby and sets it for invited and
+			 * uninvited users alike (checked on live Steam on 2026-12-27).
+			 */
 			static TSteamResultOf<Result> MakeResult(const Params& In, const SteamCallbackMsgType& Message)
 			{
-				if (Message.m_bLocked)
-				{
-					return TSteamResultOf<Result>(UE::Online::Errors::SessionJoinDenied());
-				}
-
 				const auto EnterResponse = static_cast<EChatRoomEnterResponse>(Message.m_EChatRoomEnterResponse);
 				if (EnterResponse != k_EChatRoomEnterResponseSuccess)
 				{
@@ -233,6 +241,9 @@ namespace PoFigGames::Steam
 		struct FSteamRequestLobbyList
 		{
 			static constexpr TCHAR Name[] = TEXT("SteamRequestLobbyList");
+
+			/** Steam searches on its servers; see CSteamBackendOp. */
+			static constexpr bool bWaitsOnBackend { true };
 
 			using SteamCallbackMsgType = LobbyMatchList_t;
 
@@ -261,6 +272,61 @@ namespace PoFigGames::Steam
 			static TSteamResultOf<Result> MakeResult(const Params& /*In*/, const SteamCallbackMsgType& Message)
 			{
 				return TSteamResultOf<Result>(Result { .LobbyCount = Message.m_nLobbiesMatching });
+			}
+		};
+
+		/**
+		 * @struct FSteamRequestLobbyData
+		 *
+		 * @brief Brings the metadata of a lobby the user is not in into the local Steam cache.
+		 */
+		struct FSteamRequestLobbyData
+		{
+			static constexpr TCHAR Name[] = TEXT("SteamRequestLobbyData");
+
+			/** Steam reads the lobby on its servers; see CSteamBackendOp. */
+			static constexpr bool bWaitsOnBackend { true };
+
+			using SteamCallbackMsgType = LobbyDataUpdate_t;
+
+			struct Params
+			{
+				CSteamID LobbyId { k_steamIDNil };
+			};
+
+			struct Result
+			{
+			};
+
+			/** Starts the request. Steam takes it only while it is connected to its servers. */
+			static ESteamInvokeState Invoke(const Params& In, TSteamResultOf<Result>& OutResult)
+			{
+				auto Interface = GetSteamInterface<ISteamMatchmaking>();
+				if (Interface == nullptr)
+				{
+					OutResult = TSteamResultOf<Result>(UE::Online::Errors::MissingInterface());
+					return ESteamInvokeState::Completed;
+				}
+
+				if (!Interface->RequestLobbyData(In.LobbyId))
+				{
+					OutResult = TSteamResultOf<Result>(UE::Online::Errors::NoConnection());
+					return ESteamInvokeState::Completed;
+				}
+
+				return ESteamInvokeState::Pending;
+			}
+
+			/** The same callback reports a change to the data of one member, named in place of the lobby. */
+			static bool IsMatch(const Params& In, const SteamCallbackMsgType& Message)
+			{
+				return Message.m_ulSteamIDLobby == In.LobbyId.ConvertToUint64() && Message.m_ulSteamIDMember == Message.m_ulSteamIDLobby;
+			}
+
+			/** Converts the response. Steam reports a failure only for a lobby which no longer exists. */
+			static TSteamResultOf<Result> MakeResult(const Params& /*In*/, const SteamCallbackMsgType& Message)
+			{
+				return Message.m_bSuccess ? TSteamResultOf<Result>(Result { }) : TSteamResultOf<Result>(UE::Online::Errors::NotFound());
 			}
 		};
 
@@ -724,6 +790,7 @@ namespace PoFigGames::Steam
 		static_assert(CSteamCallResultOp<FSteamCreateLobby>);
 		static_assert(CSteamCallResultOp<FSteamJoinLobby>);
 		static_assert(CSteamCallResultOp<FSteamRequestLobbyList>);
+		static_assert(CSteamCallbackOp<FSteamRequestLobbyData>);
 		static_assert(CSteamSyncOp<FSteamGetLobbySnapshot>);
 		static_assert(CSteamSyncOp<FSteamGetLobbyMemberData>);
 		static_assert(CSteamSyncOp<FSteamSetLobbyGameServer>);

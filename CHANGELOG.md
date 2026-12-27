@@ -8,6 +8,51 @@ While the version stays below 1.0 the public API is not stable: anything may cha
 and no deprecation is promised. 1.0 is what this becomes once the whole of it has been exercised against
 live Steam on more than one machine — see [Not yet verified](#not-yet-verified) for what that still means.
 
+## [0.9.1]
+
+Joining a lobby, reworked from what the first run on live Steam with two machines showed.
+
+### Added
+
+- A lobby is joined by its Steam id, so one named by a search result, an invitation, the overlay or
+  `+connect_lobby` can be joined after the data it came with is gone, and it keeps one lobby id for the
+  life of the services instance.
+- What a lobby publishes is read before it is joined, so its host does not see a user it does not take come
+  and go. A lobby of another build is refused with `IncompatibleVersion`, and an
+  invitation-only one with `SessionJoinDenied` unless Steam brought an invitation or a friend's join
+  request for it. Steam answers from its cache for about five seconds after a search, so the lobby is
+  checked again once joined; only a user refused there is seen by the host, coming and leaving at once.
+- A join which has failed, timed out or been cancelled leaves the lobby, also when Steam lets the user in
+  after the caller was told that it had not. A lobby which was not finished being created is taken down.
+- The lobby a game was launched for is asked of Steam first and read from the command line second, so an
+  invitation accepted while the game is closed also reaches a build whose command line allow list drops
+  `+connect_lobby`. The app has to be set to use it in Steamworks; see the README.
+- The services leave every lobby as they shut down, so a lobby hosted in Play In Editor goes with its
+  session rather than with the editor.
+- A player who connects again while the host still holds their old connection takes its place.
+- The verification of a player who left before Steam answered is closed, so it does not stand in the way
+  of their next attempt.
+- A Play In Editor session which starts listening after its world is already running replicates the actors
+  in it.
+
+### Not yet verified
+
+Hosting, searching, inviting, joining, travelling to the host, disconnecting and slow answers from Steam
+have been run on live Steam between macOS and SteamOS, each of them hosting in turn: two machines on one
+network, an editor build run as the game, `ISteamNetworkingSockets` with the relay on. Nothing below is known
+to be broken, but it has not been run that way, and until it has, none of it should be taken on trust.
+
+- The `ISteamNetworkingMessages` transport, and recovery after a session on it is disrupted.
+- A match spoken over an address, with `bUseRelay=False`.
+- Machines on different networks, where only the relay can carry the match.
+- A packaged build, and more than two players.
+- The join button of the overlay. The `steam://joinlobby` link behind an invitation works.
+- `+connect_lobby` handed over by Steam rather than on the command line, in a shipping build.
+- A dedicated server hosting over the relay, with the anonymous login completing both before and after
+  the net driver is asked to listen.
+- A LAN match, where a peer cannot prove who it is and the listener has to accept it anyway.
+- The friends-only join policy.
+
 ## [0.9.0]
 
 First tagged pre-release. Feature complete for what it sets out to cover, and complete enough to build
@@ -94,19 +139,6 @@ against, but not yet proven against live Steam.
   replicated identities, the two fields of a handshake ticket, ports out of configuration, and the size a
   Steam Cloud file claims to unpack to. Each is bounded before anything is reserved for it.
 
-### Not yet verified
-
-Nothing below is known to be broken. It is listed because it has never been run end to end against live
-Steam with two machines, and until it has, none of it should be taken on trust.
-
-- Joining a lobby and travelling to the host, in both transports.
-- A dedicated server hosting over the relay, with the anonymous login completing both before and after
-  the net driver is asked to listen.
-- A LAN match, where a peer cannot prove who it is and the listener has to accept it anyway.
-- Disconnecting cleanly in both directions, and what the other side sees.
-- Recovery after a session on the connectionless transport is disrupted.
-- The three lobby join policies, and what a lobby created as invitation-only publishes.
-
 ### Notes
 
 - `ISessions` is not implemented: on Steam a session is a lobby, and matchmaking goes through
@@ -114,4 +146,5 @@ Steam with two machines, and until it has, none of it should be taken on trust.
 - `ITitleFile` is not implemented: Steam has no title-file storage.
 - The Steamworks SDK is not distributed with the plugin; see the README.
 
+[0.9.1]: https://github.com/PoFigGames/OnlineServicesSteam/releases/tag/v0.9.1
 [0.9.0]: https://github.com/PoFigGames/OnlineServicesSteam/releases/tag/v0.9.0

@@ -555,20 +555,19 @@ namespace PoFigGames::Online
 			// the account behind it on a round trip of its own, and the connection waits for both rather
 			// than being let through and taken back. Checked on 2026-09-13.
 			Auth->BeginVerifiedAuthSession(MoveTemp(Params)).OnComplete(
-				[this, Alive = TWeakPtr<uint8>(Liveness)]
+				[this, Alive = TWeakPtr<uint8>(Liveness), Provider = Auth]
 				(const UE::Online::TOnlineResult<UE::Online::FAuthBeginVerifiedAuthSession>& Result)
 				{
 					if (!Alive.IsValid())
 					{
-						// The connection went before the answer did, and a session Steam opened for it is
-						// now nobody's to close. Left open, it answers that player's next attempt with
-						// DuplicateRequest for as long as this server lives.
-						if (Result.IsOk() && Auth.IsValid())
+						// The connection and this handler went before the answer did. A session left open would answer
+						// that player's next attempt with DuplicateRequest for as long as this server lives.
+						if (Result.IsOk() && Provider.IsValid())
 						{
-							UE::Online::FAuthEndVerifiedAuthSession::Params Params;
-							Params.SessionId = Result.GetOkValue().Session.SessionId;
+							UE::Online::FAuthEndVerifiedAuthSession::Params SessionParams { };
+							SessionParams.SessionId = Result.GetOkValue().Session.SessionId;
 
-							Auth->EndVerifiedAuthSession(MoveTemp(Params));
+							Provider->EndVerifiedAuthSession(MoveTemp(SessionParams));
 						}
 
 						return;

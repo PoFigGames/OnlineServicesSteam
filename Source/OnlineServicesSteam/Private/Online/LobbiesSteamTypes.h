@@ -3,6 +3,7 @@
 #pragma once
 
 #include "Online/LobbiesCommonTypes.h"
+#include "Online/OnlineIdCommon.h"
 #include "Steam/SteamCallDispatcher.h"
 #include "Steam/Wrappers/SteamLobby.h"
 #include "SteamUtils.h"
@@ -76,13 +77,15 @@ namespace PoFigGames::Online
 	ELobbyType TranslateJoinPolicy(UE::Online::ELobbyJoinPolicy JoinPolicy);
 	UE::Online::ELobbyJoinPolicy TranslateJoinPolicy(ELobbyType LobbyType);
 
+	/** Reads the join policy the owner of a lobby published, which is text written by a remote machine. */
+	UE::Online::ELobbyJoinPolicy ParsePublishedJoinPolicy(const FString& Value);
+
 	/**
 	 * Build a lobby is published under and searched for, which is the build of the running game unless
 	 * the OnlineServices.Steam.Lobbies.BuildIdOverride console variable says otherwise.
 	 *
 	 * The override exists so that a build can be pointed at the lobbies of another one, which is the
-	 * only way to debug against a published build; it is a cheat variable and is not available in a
-	 * shipping build.
+	 * only way to debug against a published build; a shipping build is compiled without it.
 	 */
 	int32 GetLobbyBuildId();
 
@@ -236,21 +239,27 @@ namespace PoFigGames::Online
 		TSharedPtr<FLobbyDataSteam> Find(CSteamID LobbySteamID) const;
 		TSharedPtr<FLobbyDataSteam> Find(UE::Online::FLobbyId LobbyId) const;
 
+		/** The Steam lobby an id was given out for, or an invalid id when it was given out for none. */
+		CSteamID FindLobbySteamId(UE::Online::FLobbyId LobbyId) const;
+
 		UE::Online::TDefaultErrorResultInternal<TSharedRef<FLobbyDataSteam>> FindOrCreateFromLobbyDetails(UE::Online::FAccountId LocalAccountId, const TSharedRef<FLobbyDetailsSteam>& LobbyDetails);
 
 	private:
 		void Register(const TSharedRef<FLobbyDataSteam>& LobbyIdHandleData);
 		void Unregister(UE::Online::FLobbyId LobbyId);
 
-		/** Hands a lobby the means to drop itself out of the indices below when it is destroyed. */
+		/** Hands a lobby the means to drop itself out of the index below when it is destroyed. */
 		FLobbyDataSteam::FUnregisterFn MakeUnregisterFn();
 
 		TSharedRef<FLobbyPrerequisitesSteam> Prerequisites { };
 
-		TMap<CSteamID, TWeakPtr<FLobbyDataSteam>>             LobbyIdIndex { };
-		TMap<UE::Online::FLobbyId, TWeakPtr<FLobbyDataSteam>> LobbyIdHandleIndex { };
+		TMap<CSteamID, TWeakPtr<FLobbyDataSteam>> LobbyIdIndex { };
 
-		uint32 NextHandleIndex { 1 };
+		/**
+		 * Outlives the data above on purpose: a caller keeps nothing but the id, and may join by it long after
+		 * the search that found the lobby is gone.
+		 */
+		UE::Online::TOnlineBasicIdRegistry<UE::Online::OnlineIdHandleTags::FLobby, CSteamID> LobbyIds { UE::Online::EOnlineServices::Steam };
 	};
 
 	/**

@@ -9,11 +9,14 @@
 #include "Steam/Wrappers/SteamLobby.h"
 
 // Engine
+#if !UE_BUILD_SHIPPING
 #include "HAL/IConsoleManager.h"
+#endif
 
 
 namespace PoFigGames::Online
 {
+#if !UE_BUILD_SHIPPING
 	static TAutoConsoleVariable<int32> CVarLobbyBuildIdOverride(
 		TEXT("OnlineServices.Steam.Lobbies.BuildIdOverride"),
 		-1,
@@ -22,18 +25,23 @@ namespace PoFigGames::Online
 		TEXT("A build Steam did not install itself, which is every build run from the editor, reports a build id of zero.\n")
 		TEXT("-1: use the build id of the running game (default)."),
 		ECVF_Cheat);
+#endif
 
 	int32 GetLobbyBuildId()
 	{
+		int32 BuildId { Steam::GetSteamAppBuildId() };
+
+	#if !UE_BUILD_SHIPPING
 		if (const int32 OverriddenBuildId = CVarLobbyBuildIdOverride.GetValueOnGameThread(); OverriddenBuildId >= 0)
 		{
 			UE_LOG(LogOnlineServicesSteam, Verbose, TEXT("[GetLobbyBuildId] Using the overridden build id [%d] instead of [%d]."),
-				OverriddenBuildId, Steam::GetSteamAppBuildId());
+				OverriddenBuildId, BuildId);
 
-			return OverriddenBuildId;
+			BuildId = OverriddenBuildId;
 		}
+	#endif
 
-		return Steam::GetSteamAppBuildId();
+		return BuildId;
 	}
 
 	ELobbyType TranslateJoinPolicy(const UE::Online::ELobbyJoinPolicy JoinPolicy)
@@ -65,6 +73,18 @@ namespace PoFigGames::Online
 		}
 
 		return UE::Online::ELobbyJoinPolicy::InvitationOnly;
+	}
+
+	UE::Online::ELobbyJoinPolicy ParsePublishedJoinPolicy(const FString& Value)
+	{
+		int64 LobbyType { k_ELobbyTypePrivate };
+		LexFromString(LobbyType, *Value);
+
+		// Casting a value outside the range of ELobbyType is undefined, and this one was written by a remote machine.
+		// Whatever is not a lobby type, no value included, reads as the most restrictive policy.
+		return LobbyType >= k_ELobbyTypePrivate && LobbyType <= k_ELobbyTypePrivateUnique
+			? TranslateJoinPolicy(static_cast<ELobbyType>(LobbyType))
+			: UE::Online::ELobbyJoinPolicy::InvitationOnly;
 	}
 
 	FString ToSteamAttributeValue(const UE::Online::FSchemaVariant& Value)
@@ -249,17 +269,7 @@ namespace PoFigGames::Online
 
 			if (AttributeId == JoinPolicyAttributeId)
 			{
-				int64 LobbyType { k_ELobbyTypePrivate };
-				LexFromString(LobbyType, *Attribute.Value);
-
-				// ELobbyType is unscoped with no fixed underlying type, so a value outside its range is not
-				// merely wrong but undefined - and this value is decimal text a remote lobby owner wrote.
-				// Anything else falls back to the most restrictive policy, which is what TranslateJoinPolicy
-				// already intends by its default arm.
-				LobbyServiceSnapshot.JoinPolicy = LobbyType >= k_ELobbyTypePrivate && LobbyType <= k_ELobbyTypePrivateUnique
-					? TranslateJoinPolicy(static_cast<ELobbyType>(LobbyType))
-					: UE::Online::ELobbyJoinPolicy::InvitationOnly;
-
+				LobbyServiceSnapshot.JoinPolicy = ParsePublishedJoinPolicy(Attribute.Value);
 			}
 			// This key belongs to the plugin rather than to the schema, so it is answered above and looked
 			// up nowhere; the schema is asked about everything else.
@@ -604,8 +614,13 @@ namespace PoFigGames::Online
 
 	TSharedPtr<FLobbyDataSteam> FLobbyDataRegistrySteam::Find(UE::Online::FLobbyId LobbyId) const
 	{
-		const auto Result = LobbyIdHandleIndex.Find(LobbyId);
-		return Result ? Result->Pin() : nullptr;
+		return Find(FindLobbySteamId(LobbyId));
+	}
+
+	CSteamID FLobbyDataRegistrySteam::FindLobbySteamId(const UE::Online::FLobbyId LobbyId) const
+	{
+		// The id comes from the caller, and the registry takes an id of another service for a programming error.
+		return LobbyId.GetOnlineServicesType() == UE::Online::EOnlineServices::Steam ? LobbyIds.FindIdValue(LobbyId) : k_steamIDNil;
 	}
 
 	UE::Online::TDefaultErrorResultInternal<TSharedRef<FLobbyDataSteam>> FLobbyDataRegistrySteam::FindOrCreateFromLobbyDetails(UE::Online::FAccountId LocalAccountId, const TSharedRef<FLobbyDetailsSteam>& LobbyDetails)
@@ -622,8 +637,8 @@ namespace PoFigGames::Online
 			return FLobbyDataResult(FindResult.ToSharedRef());
 		}
 
-		// Create a new lobby id object.
-		const UE::Online::FLobbyId LobbyId { UE::Online::EOnlineServices::Steam, NextHandleIndex++ };
+		// A lobby seen before gets the id it had then.
+		const auto LobbyId = LobbyIds.FindOrAddHandle(LobbyDetails->GetLobbySteamId());
 
 		// Build the entry from the details handle.
 		auto Result = FLobbyDataSteam::Create(Prerequisites, LobbyId, LobbyDetails, MakeUnregisterFn());
@@ -648,22 +663,12 @@ namespace PoFigGames::Online
 	void FLobbyDataRegistrySteam::Register(const TSharedRef<FLobbyDataSteam>& LobbyIdHandleData)
 	{
 		LobbyIdIndex.Add(LobbyIdHandleData->GetLobbySteamId(), LobbyIdHandleData);
-		LobbyIdHandleIndex.Add(LobbyIdHandleData->GetLobbyIdHandle(), LobbyIdHandleData);
 	}
 
 	void FLobbyDataRegistrySteam::Unregister(const UE::Online::FLobbyId LobbyId)
 	{
-		// Called while the lobby is being destroyed, so the weak entry can no longer be resolved back to
-		// it; the Steam id has to be found by walking the index instead.
-		LobbyIdHandleIndex.Remove(LobbyId);
-
-		for (auto It = LobbyIdIndex.CreateIterator(); It; ++It)
-		{
-			if (!It.Value().IsValid())
-			{
-				It.RemoveCurrent();
-			}
-		}
+		// Only the data goes; the id stays good for joining the lobby again.
+		LobbyIdIndex.Remove(FindLobbySteamId(LobbyId));
 	}
 
 	FLobbyDataSteam::FUnregisterFn FLobbyDataRegistrySteam::MakeUnregisterFn()

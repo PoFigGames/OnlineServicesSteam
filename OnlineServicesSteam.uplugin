@@ -1,7 +1,7 @@
 {
 	"FileVersion": 3,
-	"Version": 1,
-	"VersionName": "0.9",
+	"Version": 2,
+	"VersionName": "0.9.1",
 	"FriendlyName": "Online Services Steam",
 	"Description": "Online Services (OSSv2) implemented on the Steamworks SDK, with a net driver that carries the game's traffic over the Steam Datagram Relay.",
 	"Category": "Online Platform",

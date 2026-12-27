@@ -274,6 +274,24 @@ namespace PoFigGames::Online
 		ONLINESERVICESSTEAM_API void AddActiveLobby(UE::Online::FAccountId LocalAccountId, bool bPresenceEnabled, const TSharedRef<FLobbyDataSteam>& LobbyData);
 		ONLINESERVICESSTEAM_API void RemoveActiveLobby(UE::Online::FAccountId LocalAccountId, const TSharedRef<FLobbyDataSteam>& LobbyData);
 
+		/** Whether the user of this process has joined the lobby, by an operation which has succeeded. */
+		bool IsInLobby(CSteamID LobbySteamId) const;
+
+		/**
+		 * Issues a request which puts the user into a lobby.
+		 *
+		 * @param Undo Called with the lobby when Steam lets the user in after the operation has failed or was cancelled.
+		 */
+		template<typename SteamOpType, typename OpType>
+		TFuture<Steam::TSteamResult<SteamOpType>> SteamCallOrUndo(UE::Online::TOnlineAsyncOp<OpType>& InAsyncOp,
+			SteamOpType::Params&& Params, const TFunction<void(CSteamID)>& Undo) const;
+
+		/** Whether the user may enter a lobby whose metadata has been read; Steam asks about neither the build nor the invitation. */
+		UE::Online::FOnlineError CheckLobbyEntry(CSteamID LobbySteamId) const;
+
+		/** Leaves a lobby Steam let the user into too late, unless they are in it, or on the way into it, by a later join. */
+		void LeaveAbandonedLobby(CSteamID LobbySteamId) const;
+
 		/** Runs one notification through the lobby state machine and logs whatever came of it. */
 		ONLINESERVICESSTEAM_API void ProcessLobbyNotification(const TSharedRef<FLobbyDataSteam>& LobbyData, const TCHAR* Context, FLobbiesProcessLobbyNotificationImpl::Params&& Params);
 
@@ -322,6 +340,15 @@ namespace PoFigGames::Online
 		 * departure is reported to the game as a removal rather than as an ordinary leave.
 		 */
 		TMap<UE::Online::FLobbyId, TSet<CSteamID>> PendingKicks { };
+
+		/**
+		 * Lobbies this user may join although they take invited users only, until the invitation is declined or the
+		 * user is removed. An entry of ActiveInvites is spent by the first join; this one lets the user return.
+		 */
+		TSet<CSteamID> InvitedLobbies { };
+
+		/** The last join sent to Steam. The operations run one at a time, so there is never a second one. */
+		TWeakPtr<UE::Online::TOnlineAsyncOp<UE::Online::FJoinLobby>> LastJoinOp { nullptr };
 
 		/**
 		 * Lobby named by the +connect_lobby argument Steam adds when the game is launched to answer an

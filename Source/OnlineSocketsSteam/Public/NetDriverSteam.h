@@ -46,6 +46,9 @@ public:
 	ONLINESOCKETSSTEAM_API virtual void LowLevelDestroy() override;
 	ONLINESOCKETSSTEAM_API virtual ISocketSubsystem* GetSocketSubsystem() override;
 	ONLINESOCKETSSTEAM_API virtual bool IsNetResourceValid() override;
+#if WITH_EDITOR
+	ONLINESOCKETSSTEAM_API virtual bool ShouldReplicateActor(AActor* Actor) const override;
+#endif // #if WITH_EDITOR
 #pragma endregion NetDriver
 
 	ONLINESOCKETSSTEAM_API bool ArePacketHandlersDisabled() const;
@@ -113,4 +116,9 @@ private:
 	/** When this dispatch has to stop reading, and how many packets are left until that is tested again. */
 	double ReceiveBailOutTime { 0.0 };
 	int32  PacketsUntilReceiveTimeTest { 0 };
+
+#if WITH_EDITOR
+	/** Set while the actors of a play session wait for Iris to learn the id of that session; see InitBase. */
+	bool bHoldsActorsBack { false };
+#endif // #if WITH_EDITOR
 };

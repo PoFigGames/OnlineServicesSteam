@@ -102,9 +102,14 @@ namespace PoFigGames::Steam
 		FSteamCallDispatcher(const FSteamCallDispatcher&) = delete;
 		FSteamCallDispatcher& operator=(const FSteamCallDispatcher&) = delete;
 
-		/** Issues a Steam API call which answers through CCallResult. */
+		/**
+		 * Issues a Steam API call which answers through CCallResult.
+		 *
+		 * @param OnLateAnswer Given an answer which comes after the timeout, since Steam carries the request out all
+		 *                     the same. Never called once the requests have been cancelled.
+		 */
 		template<typename OpType> requires CSteamCallResultOp<OpType>
-		TFuture<TSteamResult<OpType>> Call(OpType::Params&& Params);
+		TFuture<TSteamResult<OpType>> Call(OpType::Params&& Params, TUniqueFunction<void(TSteamResult<OpType>&&)>&& OnLateAnswer = nullptr);
 
 		/** Issues a request whose answer arrives on a broadcast callback, filtered by OpType::IsMatch. */
 		template<typename OpType> requires CSteamCallbackOp<OpType>
@@ -128,6 +133,8 @@ namespace PoFigGames::Steam
 		const FSteamCallConfig& GetConfig() const { return Config; }
 
 		ESteamCallContext GetContext() const { return Context; }
+
+		/** Counts a request which has timed out as well while its late answer is still listened for. */
 		int32 GetNumPendingRequests() const { return PendingRequests.Num(); }
 
 	private:
@@ -181,9 +188,13 @@ namespace PoFigGames::Steam
 		class TSteamCallResultRequest final : public FSteamPendingRequest
 		{
 		public:
-			TSteamCallResultRequest(FSteamCallDispatcher& InDispatcher, OpType::Params&& InParams, const double InTimeoutSeconds)
+			using FLateAnswerFn = TUniqueFunction<void(TSteamResult<OpType>&&)>;
+
+			TSteamCallResultRequest(FSteamCallDispatcher& InDispatcher, OpType::Params&& InParams, const double InTimeoutSeconds,
+				FLateAnswerFn&& InOnLateAnswer)
 				: FSteamPendingRequest(InDispatcher, OpType::Name, InTimeoutSeconds)
 				, Params(MoveTemp(InParams))
+				, OnLateAnswer(MoveTemp(InOnLateAnswer))
 			{
 			}
 
@@ -217,7 +228,11 @@ namespace PoFigGames::Steam
 
 			virtual void FulfilWithError(UE::Online::FOnlineError&& Error) override
 			{
-				CallResult.Cancel();
+				if (!OnLateAnswer)
+				{
+					CallResult.Cancel();
+				}
+
 				Fulfil(TSteamResult<OpType>(MoveTemp(Error)));
 			}
 
@@ -230,11 +245,31 @@ namespace PoFigGames::Steam
 					// The payload is not valid when Steam reports an IO failure, so it must not be read.
 					UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[Steam] %s Failed: IO failure"), OpType::Name);
 
-					Fulfil(MakeSteamError<OpType>(k_EResultIOFailure));
+					HandleAnswer(MakeSteamError<OpType>(k_EResultIOFailure));
 					return;
 				}
 
-				Fulfil(OpType::MakeResult(Params, *Message));
+				HandleAnswer(OpType::MakeResult(Params, *Message));
+			}
+
+			/** Gives the answer to the caller, or to the late answer handler once the caller has stopped waiting. */
+			void HandleAnswer(TSteamResult<OpType>&& Result)
+			{
+				if (!bFulfilled)
+				{
+					Fulfil(MoveTemp(Result));
+				}
+				else
+				{
+					UE_LOG(LogOnlineServicesSteam, Log, TEXT("[Steam] %s was answered after it had timed out: %s"),
+						OpType::Name, Result.IsOk() ? TEXT("succeeded") : *Result.GetErrorValue().GetLogString());
+
+					// The dispatcher holds the last reference to a request nobody waits for.
+					const auto KeepAlive = AsShared();
+					Release();
+
+					OnLateAnswer(MoveTemp(Result));
+				}
 			}
 
 			/** The single completion path of the request. */
@@ -249,12 +284,18 @@ namespace PoFigGames::Steam
 				const auto KeepAlive = AsShared();
 
 				bFulfilled = true;
-				Release();
+
+				// Still active only when a late answer is wanted; the dispatcher keeps the request until it arrives.
+				if (!CallResult.IsActive())
+				{
+					Release();
+				}
 
 				Promise.SetValue(MoveTemp(Result));
 			}
 
 			OpType::Params Params { };
+			FLateAnswerFn OnLateAnswer { };
 			TPromise<TSteamResult<OpType>> Promise { };
 
 			CCallResult<TSteamCallResultRequest, typename OpType::SteamCallbackMsgType> CallResult { };
@@ -341,12 +382,13 @@ namespace PoFigGames::Steam
 	}
 
 	template<typename OpType> requires CSteamCallResultOp<OpType>
-	TFuture<TSteamResult<OpType>> FSteamCallDispatcher::Call(typename OpType::Params&& Params)
+	TFuture<TSteamResult<OpType>> FSteamCallDispatcher::Call(typename OpType::Params&& Params,
+		TUniqueFunction<void(TSteamResult<OpType>&&)>&& OnLateAnswer)
 	{
 		check(IsInGameThread());
 
 		const TSharedRef<Private::TSteamCallResultRequest<OpType>> Request =
-			MakeShared<Private::TSteamCallResultRequest<OpType>>(*this, MoveTemp(Params), MakeTimeout<OpType>());
+			MakeShared<Private::TSteamCallResultRequest<OpType>>(*this, MoveTemp(Params), MakeTimeout<OpType>(), MoveTemp(OnLateAnswer));
 
 		auto Future = Request->GetFuture();
 

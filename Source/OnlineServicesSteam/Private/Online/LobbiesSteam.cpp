@@ -7,6 +7,7 @@
 #include "OnlineServicesSteamLogChannels.h"
 #include "SocketSubsystemSteam.h"
 #include "SteamInterfaces.h"
+#include "SteamLobbyKeys.h"
 #include "Online/OnlineIdSteam.h"
 #include "Online/OnlineServicesSteam.h"
 #include "Steam/SteamCallDispatcher.h"
@@ -14,6 +15,7 @@
 #include "Steam/Wrappers/SteamLobby.h"
 
 // Engine
+#include "Algo/AnyOf.h"
 #include "Online/OnlineUtilsCommon.h"
 
 
@@ -57,6 +59,100 @@ namespace PoFigGames::Online
 		}
 	}
 
+	bool FLobbiesSteam::IsInLobby(const CSteamID LobbySteamId) const
+	{
+		return Algo::AnyOf(ActiveLobbies, [LobbySteamId](const auto& UserLobbies)
+		{
+			return Algo::AnyOf(UserLobbies.Value, [LobbySteamId](const auto& LobbyData)
+			{
+				return LobbyData->GetLobbySteamId() == LobbySteamId;
+			});
+		});
+	}
+
+	template<typename SteamOpType, typename OpType>
+	TFuture<Steam::TSteamResult<SteamOpType>> FLobbiesSteam::SteamCallOrUndo(UE::Online::TOnlineAsyncOp<OpType>& InAsyncOp,
+		typename SteamOpType::Params&& Params, const TFunction<void(CSteamID)>& Undo) const
+	{
+		const auto UndoLateAnswer = [Undo](Steam::TSteamResult<SteamOpType>&& Result)
+		{
+			if (Result.IsOk())
+			{
+				Undo(Result.GetOkValue().LobbyId);
+			}
+		};
+
+		return GetCallDispatcher().template Call<SteamOpType>(MoveTemp(Params), UndoLateAnswer)
+		.Next([WeakOp = TWeakPtr<UE::Online::TOnlineAsyncOp<OpType>>(InAsyncOp.AsShared()), Undo](Steam::TSteamResult<SteamOpType>&& Result)
+		{
+			// A cancelled operation runs none of its remaining steps, so nothing further on would undo this.
+			const auto Op = WeakOp.Pin();
+			if (Result.IsOk() && (!Op.IsValid() || Op->IsComplete()))
+			{
+				Undo(Result.GetOkValue().LobbyId);
+			}
+
+			return MoveTemp(Result);
+		});
+	}
+
+	UE::Online::FOnlineError FLobbiesSteam::CheckLobbyEntry(const CSteamID LobbySteamId) const
+	{
+		const auto GetPublishedValue = [this, LobbySteamId](const TCHAR* Key)
+		{
+			return FString { UTF8_TO_TCHAR(LobbyPrerequisites->LobbyInterfaceHandle->GetLobbyData(LobbySteamId, TCHAR_TO_UTF8(Key))) };
+		};
+
+		// Every lobby this plugin has finished creating names its build, so one which does not is refused too.
+		const auto LobbyBuildId = GetPublishedValue(Steam::LobbyKeys::BuildId);
+		const auto OwnBuildId = LexToString(GetLobbyBuildId());
+
+		if (LobbyBuildId != OwnBuildId)
+		{
+			UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::CheckLobbyEntry] Another build: Lobby [%s], Theirs [%s], Ours [%s]"),
+				*ToLogString(LobbySteamId), *LobbyBuildId, *OwnBuildId);
+
+			return UE::Online::Errors::IncompatibleVersion();
+		}
+
+		// A lobby which was invitation-only from the start publishes no policy, and no policy reads as invitation-only.
+		const auto JoinPolicy = ParsePublishedJoinPolicy(GetPublishedValue(Steam::LobbyKeys::JoinPolicy));
+
+		if (JoinPolicy == UE::Online::ELobbyJoinPolicy::InvitationOnly && !InvitedLobbies.Contains(LobbySteamId))
+		{
+			UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::CheckLobbyEntry] Not invited: Lobby [%s]"), *ToLogString(LobbySteamId));
+
+			return UE::Online::Errors::SessionJoinDenied();
+		}
+
+		return UE::Online::Errors::Success();
+	}
+
+	void FLobbiesSteam::LeaveAbandonedLobby(const CSteamID LobbySteamId) const
+	{
+		const auto JoinOp = LastJoinOp.Pin();
+		const bool bJoinRunning = JoinOp.IsValid() && !JoinOp->IsComplete() && GetOpDataChecked<CSteamID>(*JoinOp, LobbySteamIdKey) == LobbySteamId;
+
+		// Steam knows one membership per lobby. A later join owns it now, and leaves the lobby by itself if it fails.
+		if (bJoinRunning || IsInLobby(LobbySteamId))
+		{
+			UE_LOG(LogOnlineServicesSteam, Log, TEXT("[FLobbiesSteam::LeaveAbandonedLobby] Kept, joined again since: Lobby [%s]"),
+				*ToLogString(LobbySteamId));
+		}
+		else
+		{
+			UE_LOG(LogOnlineServicesSteam, Log, TEXT("[FLobbiesSteam::LeaveAbandonedLobby] Leaving, entered too late: Lobby [%s]"),
+				*ToLogString(LobbySteamId));
+
+			const auto LeaveResult = SteamCallSync<Steam::Wrappers::FSteamLeaveLobby>({ .LobbyId = LobbySteamId });
+			if (LeaveResult.IsError())
+			{
+				UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::LeaveAbandonedLobby] LeaveLobby Failed: Lobby [%s], Result [%s]"),
+					*ToLogString(LobbySteamId), *LeaveResult.GetErrorValue().GetLogString());
+			}
+		}
+	}
+
 	FLobbiesSteam::FLobbiesSteam(UE::Online::FOnlineServicesCommon& InServices)
 		: TOnlineComponentSteam(InServices)
 		, OnLobbyDataUpdateCallback(this, &FLobbiesSteam::OnLobbyDataUpdate)
@@ -84,8 +180,17 @@ namespace PoFigGames::Online
 
 		// Steam launches the game with "+connect_lobby <id>" when a user accepts an invitation while the
 		// game is not running. Nothing can be done with it until somebody is signed in, so it waits.
-		FString CommandLineLobbyId;
-		if (FParse::Value(FCommandLine::Get(), TEXT("connect_lobby"), CommandLineLobbyId))
+		ANSICHAR LaunchCommandLine[1024] { };
+		if (const auto SteamApps = Steam::GetSteamInterface<ISteamApps>())
+		{
+			SteamApps->GetLaunchCommandLine(LaunchCommandLine, sizeof(LaunchCommandLine));
+		}
+
+		// A setting of the app in Steamworks decides which of the two carries it. The engine drops it from the
+		// command line of a build with an allow list, whatever the list names. Checked on 2026-12-27.
+		FString CommandLineLobbyId { };
+		if (FParse::Value(UTF8_TO_TCHAR(LaunchCommandLine), TEXT("connect_lobby"), CommandLineLobbyId)
+			|| FParse::Value(FCommandLine::Get(), TEXT("connect_lobby"), CommandLineLobbyId))
 		{
 			uint64 LobbyId { 0 };
 			LexFromString(LobbyId, *CommandLineLobbyId);
@@ -133,6 +238,25 @@ namespace PoFigGames::Online
 		OnLobbyChatMessageCallback.Unregister();
 		OnLobbyInviteCallback.Unregister();
 		OnGameLobbyJoinRequestedCallback.Unregister();
+
+		// Steam outlives these services while the editor is open, and a lobby nobody left would stay in the searches with it.
+		for (const auto& [LocalAccountId, Lobbies] : ActiveLobbies)
+		{
+			for (const auto& LobbyData : Lobbies)
+			{
+				const auto LeaveResult = SteamCallSync<Steam::Wrappers::FSteamLeaveLobby>({ .LobbyId = LobbyData->GetLobbySteamId() });
+				if (LeaveResult.IsError())
+				{
+					UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::PreShutdown] LeaveLobby Failed: User [%s], Lobby [%s], Error [%s]"),
+						*ToLogString(LocalAccountId), *ToLogString(LobbyData->GetLobbySteamId()), *LeaveResult.GetErrorValue().GetLogString());
+				}
+				else
+				{
+					UE_LOG(LogOnlineServicesSteam, Log, TEXT("[FLobbiesSteam::PreShutdown] Left the lobby: User [%s], Lobby [%s]"),
+						*ToLogString(LocalAccountId), *ToLogString(LobbyData->GetLobbySteamId()));
+				}
+			}
+		}
 
 		LobbyDataRegistry.Reset();
 		LobbyPrerequisites.Reset();
@@ -224,7 +348,18 @@ namespace PoFigGames::Online
 			CreateLobbyRequest.LobbyType = TranslateJoinPolicy(Params.JoinPolicy);
 			CreateLobbyRequest.MaxMembers = Params.MaxMembers > 0 ? Params.MaxMembers : CreateLobbyRequest.MaxMembers;
 
-			return SteamCall<Steam::Wrappers::FSteamCreateLobby>(MoveTemp(CreateLobbyRequest));
+			return SteamCallOrUndo<Steam::Wrappers::FSteamCreateLobby>(InAsyncOp, MoveTemp(CreateLobbyRequest), [this](const CSteamID LobbySteamId)
+			{
+				UE_LOG(LogOnlineServicesSteam, Log, TEXT("[FLobbiesSteam::CreateLobby] Destroying, created too late: Lobby [%s]"),
+					*ToLogString(LobbySteamId));
+
+				const auto DestroyResult = SteamCallSync<Steam::Wrappers::FSteamDestroyLobby>({ .LobbyId = LobbySteamId });
+				if (DestroyResult.IsError())
+				{
+					UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::CreateLobby] Steam->DestroyLobby Failed: Lobby [%s], Result [%s]"),
+						*ToLogString(LobbySteamId), *DestroyResult.GetErrorValue().GetLogString());
+				}
+			});
 		})
 		// Step 3: Attach the lobby id to the operation data. A failed call fails the operation.
 		.Then(Steam::Unwrap<Steam::Wrappers::FSteamCreateLobby>(TEXT("FLobbiesSteam::CreateLobby"),
@@ -294,9 +429,9 @@ namespace PoFigGames::Online
 			{
 				UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::CreateLobby] PrepareClientChanges Failed: User [%s], Lobby [%s], Result [%s]"),
 					*ToLogString(Params.LocalAccountId), *ToLogString(LobbyData->GetLobbySteamId()), *PrepareResult.GetErrorValue().GetLogString());
-				InAsyncOp.SetError(MoveTemp(PrepareResult.GetErrorValue()));
 
-				return MakeFulfilledPromise<UE::Online::TDefaultErrorResult<FLobbiesModifyLobbyDataImpl>>(FLobbiesModifyLobbyDataImpl::Result{}).GetFuture();
+				// The next step fails the operation, and takes the lobby down with it.
+				return MakeFulfilledPromise<UE::Online::TDefaultErrorResult<FLobbiesModifyLobbyDataImpl>>(PrepareResult.GetErrorValue()).GetFuture();
 			}
 
 			FLobbiesModifyLobbyDataImpl::Params ModifyLobbyDataParams;
@@ -416,39 +551,19 @@ namespace PoFigGames::Online
 		// One place to fail from, so the steps below read straight through.
 		auto LeaveLobbyDuringJoin = [this](
 			UE::Online::TOnlineAsyncOp<UE::Online::FJoinLobby>& InAsyncOp,
-			const UE::Online::FAccountId LocalAccountId,
-			const TSharedPtr<FLobbyDataSteam>& LobbyData,
-			UE::Online::FOnlineError ErrorResult) -> TFuture<void>
+			UE::Online::FOnlineError&& ErrorResult) -> TFuture<void>
 		{
-			// Attributes did not take, so the lobby is left rather than kept half configured.
-			FLobbiesLeaveLobbyImpl::Params LeaveLobbyParams;
-			LeaveLobbyParams.LobbyData = LobbyData;
-			LeaveLobbyParams.LocalAccountId = LocalAccountId;
-
-			TPromise<void> Promise;
-			auto Future = Promise.GetFuture();
-
-			LeaveLobbyImpl(MoveTemp(LeaveLobbyParams))
-			.Next(
-			[
-				LocalAccountId = LocalAccountId,
-				LobbyData,
-				InAsyncOp = InAsyncOp.AsShared(),
-				ErrorResult = MoveTemp(ErrorResult),
-				Promise = MoveTemp(Promise)
-			](UE::Online::TDefaultErrorResult<FLobbiesLeaveLobbyImpl>&& Result) mutable
+			// Left by its Steam id: the lobby may have no data yet, and the user may have signed out in the meantime.
+			const auto LobbySteamId = GetOpDataChecked<CSteamID>(InAsyncOp, LobbySteamIdKey);
+			const auto LeaveResult = SteamCallSync<Steam::Wrappers::FSteamLeaveLobby>({ .LobbyId = LobbySteamId });
+			if (LeaveResult.IsError())
 			{
-				if (Result.IsError())
-				{
-					UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::JoinLobby] LeaveLobbyImpl Failed: User [%s], Lobby [%s], Result [%s]"),
-						*ToLogString(LocalAccountId), *ToLogString(LobbyData->GetLobbySteamId()), *Result.GetErrorValue().GetLogString());
-				}
+				UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::JoinLobby] Steam->LeaveLobby Failed: Lobby [%s], Result [%s]"),
+					*ToLogString(LobbySteamId), *LeaveResult.GetErrorValue().GetLogString());
+			}
 
-				InAsyncOp->SetError(MoveTemp(ErrorResult));
-				Promise.EmplaceValue();
-			});
-
-			return Future;
+			InAsyncOp.SetError(MoveTemp(ErrorResult));
+			return MakeFulfilledPromise<void>().GetFuture();
 		};
 
 		const auto Op = GetOp<UE::Online::FJoinLobby>(MoveTemp(InParams));
@@ -473,6 +588,25 @@ namespace PoFigGames::Online
 					return;
 				}
 
+				// The id is all a join needs: what a search knew about the lobby may be gone by now.
+				const auto LobbySteamId = LobbyDataRegistry->FindLobbySteamId(Params.LobbyId);
+				if (!LobbySteamId.IsValid())
+				{
+					UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::JoinLobby] Failed: The id names no lobby. LobbyId [%s]"),
+						*ToLogString(Params.LobbyId));
+					InAsyncOp.SetError(UE::Online::Errors::InvalidParams());
+					return;
+				}
+
+				// Refused before Steam is asked: a join which fails later leaves the lobby, and this user is in it.
+				if (IsInLobby(LobbySteamId))
+				{
+					UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::JoinLobby] Failed: Already in the lobby. Lobby [%s]"),
+						*ToLogString(LobbySteamId));
+					InAsyncOp.SetError(UE::Online::Errors::InvalidState());
+					return;
+				}
+
 				if (Params.bPresenceEnabled)
 				{
 					if (const auto PresenceLobbyResult = GetPresenceLobby(UE::Online::FGetPresenceLobby::Params { Params.LocalAccountId }); PresenceLobbyResult.IsOk())
@@ -483,25 +617,7 @@ namespace PoFigGames::Online
 					}
 				}
 
-				const auto LobbyData = LobbyDataRegistry->Find(Params.LobbyId);
-				if (!LobbyData)
-				{
-					UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::JoinLobby] Failed: Unable to find lobby data. LobbyId [%s]"), *ToLogString(Params.LobbyId));
-					InAsyncOp.SetError(UE::Online::Errors::InvalidParams());
-					return;
-				}
-
-				const auto LobbyDetails = LobbyData->GetUserLobbyDetails(Params.LocalAccountId);
-				if (!LobbyDetails)
-				{
-					UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::JoinLobby] Failed: The lobby was not discovered by this user. User [%s], Lobby [%s]"),
-						*ToLogString(Params.LocalAccountId), *ToLogString(LobbyData->GetLobbySteamId()));
-					InAsyncOp.SetError(UE::Online::Errors::InvalidState());
-					return;
-				}
-
-				InAsyncOp.Data.Set<TSharedRef<FLobbyDataSteam>>(LobbyDataKey, LobbyData.ToSharedRef());
-				InAsyncOp.Data.Set<TSharedRef<FLobbyDetailsSteam>>(LobbyDetailsKey, LobbyDetails.ToSharedRef());
+				InAsyncOp.Data.Set<CSteamID>(LobbySteamIdKey, LobbySteamId);
 			}
 			else
 			{
@@ -509,95 +625,122 @@ namespace PoFigGames::Online
 				InAsyncOp.SetError(UE::Online::Errors::MissingInterface());
 			}
 		})
-		// Step 2. Join the lobby.
+		// Step 2. Read what the lobby publishes. Asked before joining, so that the host never sees a refused user.
 		.Then([this](UE::Online::TOnlineAsyncOp<UE::Online::FJoinLobby>& InAsyncOp)
 		{
-			const auto& LobbyDetails = GetOpDataChecked<TSharedRef<FLobbyDetailsSteam>>(InAsyncOp, LobbyDetailsKey);
-			Steam::Wrappers::FSteamJoinLobby::Params JoinLobbyRequest { LobbyDetails->GetLobbySteamId() };
-
-			return SteamCall<Steam::Wrappers::FSteamJoinLobby>(MoveTemp(JoinLobbyRequest));
+			return SteamListen<Steam::Wrappers::FSteamRequestLobbyData>({ .LobbyId = GetOpDataChecked<CSteamID>(InAsyncOp, LobbySteamIdKey) });
 		})
-		// Step 3. Handle join result.
+		// Step 3. Refuse a lobby this user may not enter.
+		.Then(Steam::Unwrap<Steam::Wrappers::FSteamRequestLobbyData>(TEXT("FLobbiesSteam::JoinLobby"),
+			[this](UE::Online::TOnlineAsyncOp<UE::Online::FJoinLobby>& InAsyncOp, Steam::Wrappers::FSteamRequestLobbyData::Result&& /*Result*/)
+		{
+			auto EntryError = CheckLobbyEntry(GetOpDataChecked<CSteamID>(InAsyncOp, LobbySteamIdKey));
+			if (EntryError != UE::Online::Errors::Success())
+			{
+				InAsyncOp.SetError(MoveTemp(EntryError));
+			}
+		}))
+		// Step 4. Join the lobby.
+		.Then([this](UE::Online::TOnlineAsyncOp<UE::Online::FJoinLobby>& InAsyncOp)
+		{
+			Steam::Wrappers::FSteamJoinLobby::Params JoinLobbyRequest { GetOpDataChecked<CSteamID>(InAsyncOp, LobbySteamIdKey) };
+
+			LastJoinOp = InAsyncOp.AsShared();
+
+			return SteamCallOrUndo<Steam::Wrappers::FSteamJoinLobby>(InAsyncOp, MoveTemp(JoinLobbyRequest), [this](const CSteamID LobbySteamId)
+			{
+				LeaveAbandonedLobby(LobbySteamId);
+			});
+		})
+		// Step 5. Handle join result.
 		.Then([this, LeaveLobbyDuringJoin](UE::Online::TOnlineAsyncOp<UE::Online::FJoinLobby>& InAsyncOp, Steam::TSteamResult<Steam::Wrappers::FSteamJoinLobby>&& Result)
 		{
 			const auto& Params = InAsyncOp.GetParams();
-			const auto& LobbyData = GetOpDataChecked<TSharedRef<FLobbyDataSteam>>(InAsyncOp, LobbyDataKey);
+			const auto LobbySteamId = GetOpDataChecked<CSteamID>(InAsyncOp, LobbySteamIdKey);
 
 			if (Result.IsError())
 			{
 				UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::JoinLobby] Steam->JoinLobby Failed: User [%s], Lobby [%s], Result [%s]"),
-					*ToLogString(Params.LocalAccountId), *ToLogString(LobbyData->GetLobbySteamId()), *Result.GetErrorValue().GetLogString());
+					*ToLogString(Params.LocalAccountId), *ToLogString(LobbySteamId), *Result.GetErrorValue().GetLogString());
 
-				// The lobby was entered by Steam before it refused, so the membership has to be given back.
-				return LeaveLobbyDuringJoin(InAsyncOp, Params.LocalAccountId, LobbyData, MoveTemp(Result.GetErrorValue()));
+				// An earlier join which had timed out may have let the user in, and left that for this one to undo.
+				return LeaveLobbyDuringJoin(InAsyncOp, MoveTemp(Result.GetErrorValue()));
+			}
+
+			// For about five seconds after a search Steam answers step 2 from its cache (measured on 2026-12-27), so
+			// the lobby may have changed since. Joining brings its current data.
+			auto EntryError = CheckLobbyEntry(LobbySteamId);
+			if (EntryError != UE::Online::Errors::Success())
+			{
+				return LeaveLobbyDuringJoin(InAsyncOp, MoveTemp(EntryError));
 			}
 
 			return MakeFulfilledPromise<void>().GetFuture();
 		})
-		// Step 4. Promote a lobby details source to active.
+		// Step 6. Promote a lobby details source to active.
 		.Then([this, LeaveLobbyDuringJoin](UE::Online::TOnlineAsyncOp<UE::Online::FJoinLobby>& InAsyncOp)
 		{
 			const auto& Params = InAsyncOp.GetParams();
-			const auto& LobbyData = GetOpDataChecked<TSharedRef<FLobbyDataSteam>>(InAsyncOp, LobbyDataKey);
+			const auto LobbySteamId = GetOpDataChecked<CSteamID>(InAsyncOp, LobbySteamIdKey);
 
 			// Ask for a details handle before anything else can be done with the lobby.
 			UE::Online::TDefaultErrorResultInternal<TSharedRef<FLobbyDetailsSteam>> Result =
-				FLobbyDetailsSteam::CreateFromLobbyId(LobbyPrerequisites.ToSharedRef(), Params.LocalAccountId, LobbyData->GetLobbySteamId());
+				FLobbyDetailsSteam::CreateFromLobbyId(LobbyPrerequisites.ToSharedRef(), Params.LocalAccountId, LobbySteamId);
 
 			if (Result.IsError())
 			{
 				UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::JoinLobby] FLobbyDetailsSteam::CreateFromLobbyId Failed: User [%s], Lobby [%s], Result [%s]"),
-					*ToLogString(Params.LocalAccountId), *ToLogString(LobbyData->GetLobbySteamId()), *Result.GetErrorValue().GetLogString());
+					*ToLogString(Params.LocalAccountId), *ToLogString(LobbySteamId), *Result.GetErrorValue().GetLogString());
 
-				return LeaveLobbyDuringJoin(InAsyncOp, Params.LocalAccountId, LobbyData, MoveTemp(Result.GetErrorValue()));
+				return LeaveLobbyDuringJoin(InAsyncOp, MoveTemp(Result.GetErrorValue()));
 			}
 
 			// Carry the details forward; the next step registers them.
 			InAsyncOp.Data.Set<TSharedRef<FLobbyDetailsSteam>>(LobbyDetailsKey, Result.GetOkValue());
 			return MakeFulfilledPromise<void>().GetFuture();
 		})
-		// Step 5: Create the lobby data object from the lobby details.
+		// Step 7: Create the lobby data object from the lobby details.
 		.Then([this](UE::Online::TOnlineAsyncOp<UE::Online::FJoinLobby>& InAsyncOp)
 		{
 			const auto LobbyDetails = GetOpDataChecked<TSharedRef<FLobbyDetailsSteam>>(InAsyncOp, LobbyDetailsKey);
 			return LobbyDataRegistry->FindOrCreateFromLobbyDetails(InAsyncOp.GetParams().LocalAccountId, LobbyDetails);
 		})
-		// Step 6: Handle possible errors from FindOrCreateFromLobbyDetails.
+		// Step 8: Handle possible errors from FindOrCreateFromLobbyDetails.
 		.Then([this, LeaveLobbyDuringJoin](UE::Online::TOnlineAsyncOp<UE::Online::FJoinLobby>& InAsyncOp, UE::Online::TDefaultErrorResultInternal<TSharedRef<FLobbyDataSteam>>&& Result)
 		{
-			const auto& Params = InAsyncOp.GetParams();
-
 			if (Result.IsError())
 			{
-				const auto& LobbyData = GetOpDataChecked<TSharedRef<FLobbyDataSteam>>(InAsyncOp, LobbyDataKey);
+				const auto& Params = InAsyncOp.GetParams();
+				const auto LobbySteamId = GetOpDataChecked<CSteamID>(InAsyncOp, LobbySteamIdKey);
 
 				UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::JoinLobby] FLobbyDataRegistrySteam::FindOrCreateFromLobbyDetails Failed: User [%s], Lobby [%s], Result [%s]"),
-					*ToLogString(Params.LocalAccountId), *ToLogString(LobbyData->GetLobbySteamId()), *Result.GetErrorValue().GetLogString());
+					*ToLogString(Params.LocalAccountId), *ToLogString(LobbySteamId), *Result.GetErrorValue().GetLogString());
 
-				return LeaveLobbyDuringJoin(InAsyncOp, Params.LocalAccountId, LobbyData, MoveTemp(Result.GetErrorValue()));
+				return LeaveLobbyDuringJoin(InAsyncOp, MoveTemp(Result.GetErrorValue()));
 			}
 
+			// Park the lobby on the operation for the steps that follow.
+			InAsyncOp.Data.Set<TSharedRef<FLobbyDataSteam>>(LobbyDataKey, MoveTemp(Result.GetOkValue()));
 			return MakeFulfilledPromise<void>().GetFuture();
 		})
-		// Step 7: Update lobby data
+		// Step 9: Update lobby data
 		.Then([this](UE::Online::TOnlineAsyncOp<UE::Online::FJoinLobby>& InAsyncOp)
 		{
 			const auto LobbyDetails = GetOpDataChecked<TSharedRef<FLobbyDetailsSteam>>(InAsyncOp, LobbyDetailsKey);
 			return LobbyDetails->GetLobbySnapshot(true);
 		})
-		// Step 8: Handle errors
+		// Step 10: Handle errors
 		.Then([this, LeaveLobbyDuringJoin](UE::Online::TOnlineAsyncOp<UE::Online::FJoinLobby>& InAsyncOp, UE::Online::TDefaultErrorResultInternal<UE::Online::FLobbyServiceSnapshot>&& Result)
 		{
 			auto LobbyData = GetOpDataChecked<TSharedRef<FLobbyDataSteam>>(InAsyncOp, LobbyDataKey);
 			const auto LobbyDetails = GetOpDataChecked<TSharedRef<FLobbyDetailsSteam>>(InAsyncOp, LobbyDetailsKey);
-			const auto& Params = InAsyncOp.GetParams();
 
 			if (Result.IsError())
 			{
 				UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::JoinLobby] GetLobbySnapshot Failed. Lobby [%s], Result [%s]"),
 					*ToLogString(LobbyData->GetLobbySteamId()), *Result.GetErrorValue().GetLogString());
 
-				return LeaveLobbyDuringJoin(InAsyncOp, Params.LocalAccountId, LobbyData, MoveTemp(Result.GetErrorValue()));
+				return LeaveLobbyDuringJoin(InAsyncOp, MoveTemp(Result.GetErrorValue()));
 			}
 
 			auto LobbySnapshot = MoveTemp(Result.GetOkValue());
@@ -612,7 +755,7 @@ namespace PoFigGames::Online
 					UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::JoinLobby] FLobbyDataSteam::GetLobbyMemberSnapshot Failed: Lobby[%s], User[%s], Result[%s]"),
 						*ToLogString(LobbyData->GetLobbySteamId()), *ToLogString(MemberAccountId), *LobbyMemberSnapshotResult.GetErrorValue().GetLogString());
 
-					return LeaveLobbyDuringJoin(InAsyncOp, Params.LocalAccountId, LobbyData, MoveTemp(LobbyMemberSnapshotResult.GetErrorValue()));
+					return LeaveLobbyDuringJoin(InAsyncOp, MoveTemp(LobbyMemberSnapshotResult.GetErrorValue()));
 				}
 
 				MemberSnapshots.Emplace(MemberAccountId, MoveTemp(LobbyMemberSnapshotResult.GetOkValue()));
@@ -626,7 +769,7 @@ namespace PoFigGames::Online
 				UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::JoinLobby] PrepareServiceSnapshot Failed. Lobby [%s], Result [%s]"),
 					*ToLogString(LobbyData->GetLobbySteamId()), *PrepareServiceLobbySnapshotResult.GetErrorValue().GetLogString());
 
-				return LeaveLobbyDuringJoin(InAsyncOp, Params.LocalAccountId, LobbyData, MoveTemp(PrepareServiceLobbySnapshotResult.GetErrorValue()));
+				return LeaveLobbyDuringJoin(InAsyncOp, MoveTemp(PrepareServiceLobbySnapshotResult.GetErrorValue()));
 			}
 
 			// Fold the change in, then notify.
@@ -640,7 +783,7 @@ namespace PoFigGames::Online
 
 			return MakeFulfilledPromise<void>().GetFuture();
 		})
-		// Step 9. Set member attributes.
+		// Step 11. Set member attributes.
 		.Then([this](UE::Online::TOnlineAsyncOp<UE::Online::FJoinLobby>& InAsyncOp)
 		{
 			const auto& Params = InAsyncOp.GetParams();
@@ -667,7 +810,7 @@ namespace PoFigGames::Online
 
 			return ModifyLobbyDataImpl(MoveTemp(ModifyLobbyDataParams));
 		})
-		// Step 10. Handle result.
+		// Step 12. Handle result.
 		.Then([this, LeaveLobbyDuringJoin](UE::Online::TOnlineAsyncOp<UE::Online::FJoinLobby>& InAsyncOp, UE::Online::TDefaultErrorResult<FLobbiesModifyLobbyDataImpl>&& Result)
 		{
 			if (Result.IsError())
@@ -678,12 +821,12 @@ namespace PoFigGames::Online
 				UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::JoinLobby] ModifyLobbyMemberDataImpl Failed: User [%s], Lobby [%s], Result [%s]"),
 					*ToLogString(Params.LocalAccountId), *ToLogString(LobbyData->GetLobbySteamId()), *Result.GetErrorValue().GetLogString());
 
-				return LeaveLobbyDuringJoin(InAsyncOp, Params.LocalAccountId, LobbyData, MoveTemp(Result.GetErrorValue()));
+				return LeaveLobbyDuringJoin(InAsyncOp, MoveTemp(Result.GetErrorValue()));
 			}
 
 			return MakeFulfilledPromise<void>().GetFuture();
 		})
-		// Step 11. Bookkeeping and notifications.
+		// Step 13. Bookkeeping and notifications.
 		.Then([this](UE::Online::TOnlineAsyncOp<UE::Online::FJoinLobby>& InAsyncOp)
 		{
 			const auto& Params = InAsyncOp.GetParams();
@@ -790,6 +933,9 @@ namespace PoFigGames::Online
 
 				UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::LeaveLobby] LeaveLobbyImpl Failed: User [%s], Lobby [%s], Result [%s]"),
 					*ToLogString(Params.LocalAccountId), *ToLogString(LobbyData->GetLobbySteamId()), *Result.GetErrorValue().GetLogString());
+
+				// The user is still in the lobby, so it stays active and may be left again.
+				InAsyncOp.SetError(MoveTemp(Result.GetErrorValue()));
 			}
 		})
 		// Step 4. Bookkeeping and notifications.
@@ -1011,6 +1157,7 @@ namespace PoFigGames::Online
 				return;
 			}
 
+			InvitedLobbies.Remove(InviteData->GetLobbyData()->GetLobbySteamId());
 			RemoveActiveInvite(InviteData.ToSharedRef());
 
 			UE_LOG(LogOnlineServicesSteam, Verbose, TEXT("[FLobbiesSteam::DeclineLobbyInvitation] Succeeded: User [%s], Lobby [%s]"),
@@ -1157,6 +1304,9 @@ namespace PoFigGames::Online
 
 	void FLobbiesSteam::HandleLocalUserKicked(const TSharedRef<FLobbyDataSteam>& LobbyData, const UE::Online::FAccountId LocalAccountId)
 	{
+		// Whoever was removed needs a new invitation to come back.
+		InvitedLobbies.Remove(LobbyData->GetLobbySteamId());
+
 		UE::Online::FLobbyClientDataPrepareClientChanges::Params PrepareParams;
 		PrepareParams.LocalAccountId = LocalAccountId;
 		PrepareParams.ClientChanges.LocalUserLeaveReason = UE::Online::ELobbyMemberLeaveReason::Kicked;
@@ -1200,6 +1350,16 @@ namespace PoFigGames::Online
 		{
 			LobbyEvents.OnUILobbyJoinRequested.Broadcast(UE::Online::FUILobbyJoinRequested { .LocalAccountId = LocalAccountId, .Result = FUiJoinResult(MoveTemp(Error)), .JoinRequestedSource = Source });
 		};
+
+		// An invitation which came before the game was started is not seen as LobbyInvite_t, and Steam does not tell its
+		// acceptance from any other join through a friend, so the request is taken at its word.
+		if (Source == UE::Online::EUILobbyJoinRequestedSource::FromInvitation && !InvitedLobbies.Contains(LobbySteamId))
+		{
+			UE_LOG(LogOnlineServicesSteam, Log, TEXT("[FLobbiesSteam::RequestUiJoin] Taken for an accepted invitation: Lobby [%s]"),
+				*ToLogString(LobbySteamId));
+
+			InvitedLobbies.Add(LobbySteamId);
+		}
 
 		UE::Online::TDefaultErrorResultInternal<TSharedRef<FLobbyDetailsSteam>> LobbyDetailsResult =
 			FLobbyDetailsSteam::CreateFromLobbyId(LobbyPrerequisites.ToSharedRef(), LocalAccountId, LobbySteamId, ELobbyDetailsSource::UiEvent);
@@ -1282,6 +1442,9 @@ namespace PoFigGames::Online
 			return;
 		}
 
+		// Steam does not repeat an invitation, so it is remembered even when nobody is signed in to be told of it.
+		InvitedLobbies.Add(Message->m_ulSteamIDLobby);
+
 		const auto LocalAccountId = GetLocalAccountId();
 		if (!LocalAccountId.IsValid())
 		{
@@ -1318,7 +1481,8 @@ namespace PoFigGames::Online
 			return;
 		}
 
-		// The friend is only set when the join came from an invitation rather than from the friends list.
+		// The friend is set for a join made through one, which an accepted invitation is and a join from the
+		// friends list is as well (GameLobbyJoinRequested_t in isteamfriends.h of SDK 1.65, read on 2026-12-27).
 		RequestUiJoin(Message->m_steamIDLobby, LocalAccountId,
 			Message->m_steamIDFriend.IsValid() ? UE::Online::EUILobbyJoinRequestedSource::FromInvitation : UE::Online::EUILobbyJoinRequestedSource::Unspecified);
 	}
