@@ -5,6 +5,7 @@
 #include "Steam/SteamCallTraits.h"
 #include "Steam/SteamResult.h"
 #include "SteamInterfaces.h"
+#include "SteamUtils.h"
 
 
 namespace PoFigGames::Steam::Wrappers
@@ -187,18 +188,18 @@ namespace PoFigGames::Steam::Wrappers
 				return ESteamInvokeState::Completed;
 			}
 
-			const auto AchievementName = StringCast<ANSICHAR>(*In.AchievementId);
+			const auto AchievementName = ToSteamText(In.AchievementId);
 
 			// Zero means either that the image is on its way or that the achievement has no icon at all,
 			// and the two are only told apart by the callback which follows.
-			const int32 ImageIndex = Interface->GetAchievementIcon(AchievementName.Get());
+			const int32 ImageIndex = Interface->GetAchievementIcon(*AchievementName);
 			if (ImageIndex == 0)
 			{
 				return ESteamInvokeState::Pending;
 			}
 
 			bool bAchieved { false };
-			Interface->GetAchievement(AchievementName.Get(), &bAchieved);
+			Interface->GetAchievement(*AchievementName, &bAchieved);
 
 			OutResult = MakeIconResult(In.AchievementId, ImageIndex, bAchieved);
 			return ESteamInvokeState::Completed;
@@ -220,7 +221,7 @@ namespace PoFigGames::Steam::Wrappers
 		static bool IsMatch(const Params& In, const SteamCallbackMsgType& Message)
 		{
 			return IsCurrentGame(Message.m_nGameID.ToUint64())
-				&& In.AchievementId == StringCast<TCHAR>(Message.m_rgchAchievementName).Get();
+				&& In.AchievementId == FromSteamText(Message.m_rgchAchievementName);
 		}
 
 	private:

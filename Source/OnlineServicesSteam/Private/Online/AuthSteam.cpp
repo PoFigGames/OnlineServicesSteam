@@ -7,6 +7,7 @@
 #include "OnlineServicesSteamLogChannels.h"
 #include "SteamCommon.h"
 #include "SteamInterfaces.h"
+#include "SteamUtils.h"
 #include "Online/OnlineIdSteam.h"
 #include "Online/OnlineServicesSteam.h"
 #include "Online/UserInfoUtils.h"
@@ -375,7 +376,7 @@ namespace PoFigGames::Online
 			if (ISteamFriends* Friends = Steam::GetSteamInterface<ISteamFriends>())
 			{
 				// Fetch display name
-				FString DisplayName = StringCast<TCHAR>(Friends->GetPersonaName()).Get();
+				FString DisplayName = Steam::FromSteamText(Friends->GetPersonaName());
 				AccountInfoSteam->Attributes.Emplace(UE::Online::AccountAttributeData::DisplayName, MoveTemp(DisplayName));
 			}
 			else
@@ -941,7 +942,7 @@ namespace PoFigGames::Online
 			{
 				if (ISteamFriends* Friends = Steam::GetSteamInterface<ISteamFriends>())
 				{
-					InAsyncOp.Data.Set<FString>(DisplayNameKey, StringCast<TCHAR>(Friends->GetPersonaName()).Get());
+					InAsyncOp.Data.Set<FString>(DisplayNameKey, Steam::FromSteamText(Friends->GetPersonaName()));
 				}
 			}
 

@@ -5,6 +5,7 @@
 #include "Steam/SteamCallTraits.h"
 #include "Steam/SteamResult.h"
 #include "SteamInterfaces.h"
+#include "SteamUtils.h"
 
 
 namespace PoFigGames::Steam::Wrappers
@@ -48,7 +49,7 @@ namespace PoFigGames::Steam::Wrappers
 				return k_uAPICallInvalid;
 			}
 
-			return Interface->FileWriteAsync(StringCast<ANSICHAR>(*In.Filename).Get(), In.FileContents.GetData(), In.FileContents.Num());
+			return Interface->FileWriteAsync(*ToSteamText(In.Filename), In.FileContents.GetData(), In.FileContents.Num());
 		}
 
 		/** Converts the response, mapping a refusal onto the native Steam error. */
@@ -96,14 +97,14 @@ namespace PoFigGames::Steam::Wrappers
 				return k_uAPICallInvalid;
 			}
 
-			const auto Filename = StringCast<ANSICHAR>(*In.Filename);
-			if (!Interface->FileExists(Filename.Get()))
+			const auto Filename = ToSteamText(In.Filename);
+			if (!Interface->FileExists(*Filename))
 			{
 				return k_uAPICallInvalid;
 			}
 
 			// The whole file is asked for; Steam reads a chunk at a time only for files past its limit.
-			return Interface->FileReadAsync(Filename.Get(), 0, Interface->GetFileSize(Filename.Get()));
+			return Interface->FileReadAsync(*Filename, 0, Interface->GetFileSize(*Filename));
 		}
 
 		/** Collects the bytes Steam has been holding since the read completed. */

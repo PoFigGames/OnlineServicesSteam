@@ -5,6 +5,7 @@
 // Project
 #include "OnlineServicesSteamLogChannels.h"
 #include "SteamInterfaces.h"
+#include "SteamUtils.h"
 #include "Online/OnlineServicesSteam.h"
 #include "Steam/SteamCallDispatcher.h"
 #include "Steam/SteamResult.h"
@@ -185,7 +186,7 @@ namespace PoFigGames::Online
 					if (const auto Filename = RemoteStorage->GetFileNameAndSize(FileIndex, &FileSizeInBytes);
 						Filename != nullptr && *Filename != '\0')
 					{
-						Filenames.Emplace(StringCast<TCHAR>(Filename).Get());
+						Filenames.Emplace(Steam::FromSteamText(Filename));
 					}
 				}
 
@@ -418,7 +419,7 @@ namespace PoFigGames::Online
 
 			// FileDelete takes the file out of the cloud as well, which is what deleting means here;
 			// FileForget, the other one, only stops it being synchronised and is not that.
-			if (!RemoteStorage->FileDelete(StringCast<ANSICHAR>(*Params.Filename).Get()))
+			if (!RemoteStorage->FileDelete(*Steam::ToSteamText(Params.Filename)))
 			{
 				UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FUserFileSteam::DeleteFile] Steam->FileDelete Failed: File [%s]"), *Params.Filename);
 				return InAsyncOp.SetError(UE::Online::Errors::NotFound());

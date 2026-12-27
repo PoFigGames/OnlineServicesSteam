@@ -5,6 +5,7 @@
 // Project
 #include "OnlineServicesSteamLogChannels.h"
 #include "SteamInterfaces.h"
+#include "SteamUtils.h"
 #include "Online/OnlineIdSteam.h"
 #include "Online/OnlineServicesSteam.h"
 #include "Steam/SteamCallDispatcher.h"
@@ -157,7 +158,7 @@ namespace PoFigGames::Online
 			}
 			else
 			{
-				const auto SteamStatName = StringCast<ANSICHAR>(*StatName);
+				const auto SteamStatName = Steam::ToSteamText(StatName);
 				const auto StatType = StatDefinition->DefaultValue.GetType();
 
 				auto bWasRead = false;
@@ -166,7 +167,7 @@ namespace PoFigGames::Online
 				{
 					float SteamValue { 0.0f };
 
-					if (SteamUserStats->GetUserStat(TargetSteamId, SteamStatName.Get(), &SteamValue))
+					if (SteamUserStats->GetUserStat(TargetSteamId, *SteamStatName, &SteamValue))
 					{
 						UserStats.Stats.Emplace(StatName, UE::Online::FStatValue(static_cast<double>(SteamValue)));
 						bWasRead = true;
@@ -176,7 +177,7 @@ namespace PoFigGames::Online
 				{
 					int32 SteamValue { 0 };
 
-					if (SteamUserStats->GetUserStat(TargetSteamId, SteamStatName.Get(), &SteamValue))
+					if (SteamUserStats->GetUserStat(TargetSteamId, *SteamStatName, &SteamValue))
 					{
 						UserStats.Stats.Emplace(StatName, Private::FromSteamInt(StatType, SteamValue));
 						bWasRead = true;
@@ -226,7 +227,7 @@ namespace PoFigGames::Online
 				return FWriteResult(UE::Online::Errors::InvalidParams());
 			}
 
-			const auto SteamStatName = StringCast<ANSICHAR>(*UpdatedStat.Key);
+			const auto SteamStatName = Steam::ToSteamText(UpdatedStat.Key);
 			const auto StatType = StatDefinition->DefaultValue.GetType();
 
 			if (StatType == UE::Online::ESchemaAttributeType::String)
@@ -238,12 +239,12 @@ namespace PoFigGames::Online
 			if (Private::IsFloatingPointStat(StatType))
 			{
 				float CurrentValue { 0.0f };
-				SteamUserStats->GetStat(SteamStatName.Get(), &CurrentValue);
+				SteamUserStats->GetStat(*SteamStatName, &CurrentValue);
 
 				const auto NewValue = Private::ApplyModifyMethod(StatDefinition->ModifyMethod,
 					UE::Online::FStatValue(static_cast<double>(CurrentValue)), UpdatedStat.Value);
 
-				if (!SteamUserStats->SetStat(SteamStatName.Get(), Private::ToSteamFloat(NewValue)))
+				if (!SteamUserStats->SetStat(*SteamStatName, Private::ToSteamFloat(NewValue)))
 				{
 					UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FStatsSteam::UpdateStats] Steam->SetStat Failed: Stat [%s]"), *UpdatedStat.Key);
 					return FWriteResult(UE::Online::Errors::RequestFailure());
@@ -254,12 +255,12 @@ namespace PoFigGames::Online
 			else
 			{
 				int32 CurrentValue { 0 };
-				SteamUserStats->GetStat(SteamStatName.Get(), &CurrentValue);
+				SteamUserStats->GetStat(*SteamStatName, &CurrentValue);
 
 				const auto NewValue = Private::ApplyModifyMethod(StatDefinition->ModifyMethod,
 					Private::FromSteamInt(StatType, CurrentValue), UpdatedStat.Value);
 
-				if (!SteamUserStats->SetStat(SteamStatName.Get(), Private::ToSteamInt(NewValue)))
+				if (!SteamUserStats->SetStat(*SteamStatName, Private::ToSteamInt(NewValue)))
 				{
 					UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FStatsSteam::UpdateStats] Steam->SetStat Failed: Stat [%s]"), *UpdatedStat.Key);
 					return FWriteResult(UE::Online::Errors::RequestFailure());

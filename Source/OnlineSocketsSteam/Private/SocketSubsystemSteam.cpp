@@ -9,6 +9,7 @@
 #include "SteamInterfaces.h"
 #include "SteamPlatformConfig.h"
 #include "SteamServiceBase.h"
+#include "SteamUtils.h"
 
 #include "SocketSubsystemModule.h"
 #include "Engine/GameEngine.h"
@@ -72,7 +73,7 @@ namespace PoFigGames::Steam
 				break;
 		}
 
-		GLog->Log(LogSteamAPI.GetCategoryName(), Verboseness, StringCast<TCHAR>(InMessage).Get());
+		GLog->Log(LogSteamAPI.GetCategoryName(), Verboseness, *FromSteamText(InMessage));
 	#endif
 	}
 

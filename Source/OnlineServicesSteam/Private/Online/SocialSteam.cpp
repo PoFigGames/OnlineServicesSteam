@@ -5,6 +5,7 @@
 // Project
 #include "OnlineServicesSteamLogChannels.h"
 #include "SteamInterfaces.h"
+#include "SteamUtils.h"
 #include "Online/OnlineIdSteam.h"
 #include "Online/OnlineServicesSteam.h"
 
@@ -115,7 +116,7 @@ namespace PoFigGames::Online
 					// The name Steam answers with already follows whatever nickname the local user gave
 					// them, so there is no second name to report; the call which would give one is
 					// deprecated.
-					Friend->DisplayName = StringCast<TCHAR>(SteamFriends->GetFriendPersonaName(FriendSteamId)).Get();
+					Friend->DisplayName = Steam::FromSteamText(SteamFriends->GetFriendPersonaName(FriendSteamId));
 
 					NewFriends.Emplace(FriendAccountId, MoveTemp(Friend));
 				}

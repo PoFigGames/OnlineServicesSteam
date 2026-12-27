@@ -5,6 +5,7 @@
 #include "Steam/SteamCallTraits.h"
 #include "Steam/SteamResult.h"
 #include "SteamInterfaces.h"
+#include "SteamUtils.h"
 
 
 namespace PoFigGames::Steam
@@ -137,7 +138,7 @@ namespace PoFigGames::Steam
 					return ESteamInvokeState::Completed;
 				}
 
-				In.Ticket->TicketHandle = Interface->GetAuthTicketForWebApi(In.Identity.IsEmpty() ? nullptr : TCHAR_TO_UTF8(*In.Identity));
+				In.Ticket->TicketHandle = Interface->GetAuthTicketForWebApi(In.Identity.IsEmpty() ? nullptr : *ToSteamText(In.Identity));
 
 				if (In.Ticket->TicketHandle == k_HAuthTicketInvalid)
 				{

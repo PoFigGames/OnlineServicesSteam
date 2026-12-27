@@ -5,6 +5,7 @@
 // Project
 #include "OnlineServicesSteamLogChannels.h"
 #include "SteamInterfaces.h"
+#include "SteamUtils.h"
 #include "Online/OnlineIdSteam.h"
 #include "Online/OnlineServicesSteam.h"
 #include "Online/UserInfoUtils.h"
@@ -45,7 +46,7 @@ namespace PoFigGames::Online
 		/** Reads a display attribute of an achievement as text the game can show. */
 		static FText GetDisplayAttribute(ISteamUserStats& UserStats, const ANSICHAR* AchievementName, const ANSICHAR* AttributeKey)
 		{
-			return FText::FromString(StringCast<TCHAR>(UserStats.GetAchievementDisplayAttribute(AchievementName, AttributeKey)).Get());
+			return FText::FromString(Steam::FromSteamText(UserStats.GetAchievementDisplayAttribute(AchievementName, AttributeKey)));
 		}
 
 		/** When Steam recorded no unlock time, which it did not before December 2009, the epoch stands in. */
@@ -168,7 +169,7 @@ namespace PoFigGames::Online
 			}
 			else
 			{
-				FString AchievementId = StringCast<TCHAR>(AchievementName).Get();
+				FString AchievementId = Steam::FromSteamText(AchievementName);
 
 				auto& AchievementDefinition = NewAchievementDefinitions.Emplace(AchievementId);
 				AchievementDefinition.AchievementId = AchievementId;
@@ -210,12 +211,12 @@ namespace PoFigGames::Online
 		// why the definitions are published before the icons are asked for.
 		for (const auto& Definition : *AchievementDefinitions)
 		{
-			const auto AchievementName = StringCast<ANSICHAR>(*Definition.Key);
+			const auto AchievementName = Steam::ToSteamText(Definition.Key);
 
 			bool bAchieved { false };
-			UserStats->GetAchievement(AchievementName.Get(), &bAchieved);
+			UserStats->GetAchievement(*AchievementName, &bAchieved);
 
-			ApplyAchievementIcon(Definition.Key, bAchieved, CacheAchievementIcon(Definition.Key, bAchieved, UserStats->GetAchievementIcon(AchievementName.Get())));
+			ApplyAchievementIcon(Definition.Key, bAchieved, CacheAchievementIcon(Definition.Key, bAchieved, UserStats->GetAchievementIcon(*AchievementName)));
 		}
 
 		UE_LOG(LogOnlineServicesSteam, Verbose, TEXT("[FAchievementsSteam::QueryAchievementDefinitions] Succeeded: Achievements [%d]"), AchievementDefinitions->Num());
@@ -347,12 +348,12 @@ namespace PoFigGames::Online
 
 				for (const auto& Definition : *AchievementDefinitions)
 				{
-					const auto AchievementName = StringCast<ANSICHAR>(*Definition.Key);
+					const auto AchievementName = Steam::ToSteamText(Definition.Key);
 
 					bool bAchieved { false };
 					uint32 UnlockTimeInSeconds { 0 };
 
-					if (!UserStats->GetAchievementAndUnlockTime(AchievementName.Get(), &bAchieved, &UnlockTimeInSeconds))
+					if (!UserStats->GetAchievementAndUnlockTime(*AchievementName, &bAchieved, &UnlockTimeInSeconds))
 					{
 						UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FAchievementsSteam::QueryAchievementStates] Steam->GetAchievementAndUnlockTime Failed: Achievement [%s]"), *Definition.Key);
 					}
@@ -471,7 +472,7 @@ namespace PoFigGames::Online
 
 				for (const auto& AchievementId : Params.AchievementIds)
 				{
-					if (!UserStats->SetAchievement(StringCast<ANSICHAR>(*AchievementId).Get()))
+					if (!UserStats->SetAchievement(*Steam::ToSteamText(AchievementId)))
 					{
 						UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FAchievementsSteam::UnlockAchievements] Steam->SetAchievement Failed: Achievement [%s]"), *AchievementId);
 						return FailWith(UE::Online::Errors::RequestFailure());
@@ -495,7 +496,7 @@ namespace PoFigGames::Online
 
 					if (UserStats != nullptr)
 					{
-						UserStats->GetAchievementAndUnlockTime(StringCast<ANSICHAR>(*AchievementId).Get(), &bAchieved, &UnlockTimeInSeconds);
+						UserStats->GetAchievementAndUnlockTime(*Steam::ToSteamText(AchievementId), &bAchieved, &UnlockTimeInSeconds);
 					}
 
 					MarkAchievementUnlocked(Params.LocalAccountId, AchievementId, Private::GetUnlockTime(UnlockTimeInSeconds));
@@ -588,7 +589,7 @@ namespace PoFigGames::Online
 			return;
 		}
 
-		const FString AchievementId = StringCast<TCHAR>(Message->m_rgchAchievementName).Get();
+		const FString AchievementId = Steam::FromSteamText(Message->m_rgchAchievementName);
 
 		if (Private::IsFullyUnlocked(*Message))
 		{
@@ -626,7 +627,7 @@ namespace PoFigGames::Online
 			return;
 		}
 
-		const FString AchievementId = StringCast<TCHAR>(Message->m_rgchAchievementName).Get();
+		const FString AchievementId = Steam::FromSteamText(Message->m_rgchAchievementName);
 
 		ApplyAchievementIcon(AchievementId, Message->m_bAchieved,
 			CacheAchievementIcon(AchievementId, Message->m_bAchieved, Message->m_nIconHandle));

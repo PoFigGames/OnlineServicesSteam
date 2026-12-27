@@ -3,6 +3,7 @@
 #include "SteamNetAddress.h"
 
 #include "SteamInterfaces.h"
+#include "SteamUtils.h"
 #include "SteamworksCommonLogChannels.h"
 
 
@@ -146,7 +147,7 @@ namespace PoFigGames::Steam
 			return;
 		}
 
-		if (SteamNetworkingIPAddr ParsedAddress; GetSteamInterface<ISteamNetworkingUtils>() != nullptr && ParsedAddress.ParseString(StringCast<ANSICHAR>(*AddressText).Get()))
+		if (SteamNetworkingIPAddr ParsedAddress; GetSteamInterface<ISteamNetworkingUtils>() != nullptr && ParsedAddress.ParseString(*ToSteamText(AddressText)))
 		{
 			ProtocolType = SteamIpProtocol;
 			Addr.SetIPAddr(ParsedAddress);
@@ -237,7 +238,7 @@ namespace PoFigGames::Steam
 
 				IpAddr->ToString(Printed, SteamNetworkingIPAddr::k_cchMaxString, bAppendPort);
 
-				return FString::Printf(TEXT("%s%s%s"), SteamUrlPrefix, SteamUrlSeparator, ANSI_TO_TCHAR(Printed));
+				return FString::Printf(TEXT("%s%s%hs"), SteamUrlPrefix, SteamUrlSeparator, Printed);
 			}
 
 			if (!IpAddr->IsIPv4())

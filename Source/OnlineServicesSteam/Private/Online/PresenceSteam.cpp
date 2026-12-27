@@ -5,6 +5,7 @@
 // Project
 #include "OnlineServicesSteamLogChannels.h"
 #include "SteamInterfaces.h"
+#include "SteamUtils.h"
 #include "Online/OnlineIdSteam.h"
 #include "Online/OnlineServicesSteam.h"
 #include "Steam/SteamCallDispatcher.h"
@@ -24,8 +25,8 @@ namespace PoFigGames::Online
 		 * Keys Steam gives a meaning of its own. steam_display names a localisation token rendered in the
 		 * language of whoever is looking; status is the plain text shown beside the user.
 		 */
-		static constexpr ANSICHAR RichPresenceDisplayKey[] { "steam_display" };
-		static constexpr ANSICHAR RichPresenceStatusKey[] { "status" };
+		static constexpr TCHAR RichPresenceDisplayKey[] { TEXT("steam_display") };
+		static constexpr TCHAR RichPresenceStatusKey[] { TEXT("status") };
 
 		/**
 		 * Whether a user can be joined is not something Steam reports about somebody else, so it travels as
@@ -97,12 +98,15 @@ namespace PoFigGames::Online
 			return false;
 		}
 
-		/** Steam refuses a key or a value which is too long, so an oversized one is reported rather than sent. */
-		static bool IsWithinSteamLimits(const FString& Key, const FString& Value)
+		/**
+		 * Steam refuses a key or a value which is too long, so an oversized one is reported rather than sent.
+		 * It counts bytes, so both are measured in the form it takes them.
+		 */
+		static bool IsWithinSteamLimits(const FAnsiString& Key, const FAnsiString& Value)
 		{
 			if (Key.Len() >= k_cchMaxRichPresenceKeyLength || Value.Len() >= k_cchMaxRichPresenceValueLength)
 			{
-				UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FPresenceSteam::UpdatePresence] Skipping a key Steam would refuse: Key [%s], Key length [%d], Value length [%d]"),
+				UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FPresenceSteam::UpdatePresence] Skipping a key Steam would refuse: Key [%hs], Key length [%d], Value length [%d]"),
 					*Key, Key.Len(), Value.Len());
 
 				return false;
@@ -169,14 +173,14 @@ namespace PoFigGames::Online
 
 			if (RichPresenceKey != nullptr && *RichPresenceKey != '\0')
 			{
-				FString Key = StringCast<TCHAR>(RichPresenceKey).Get();
-				FString Value = StringCast<TCHAR>(Friends->GetFriendRichPresence(TargetSteamId, RichPresenceKey)).Get();
+				FString Key = Steam::FromSteamText(RichPresenceKey);
+				FString Value = Steam::FromSteamText(Friends->GetFriendRichPresence(TargetSteamId, RichPresenceKey));
 
-				if (Key == StringCast<TCHAR>(Private::RichPresenceDisplayKey).Get())
+				if (Key == Private::RichPresenceDisplayKey)
 				{
 					Presence->StatusString = MoveTemp(Value);
 				}
-				else if (Key == StringCast<TCHAR>(Private::RichPresenceStatusKey).Get())
+				else if (Key == Private::RichPresenceStatusKey)
 				{
 					Presence->RichPresenceString = MoveTemp(Value);
 				}
@@ -249,20 +253,21 @@ namespace PoFigGames::Online
 
 		const auto PublishKey = [&Friends](const FString& Key, const FString& Value)
 		{
-			if (Value.IsEmpty() || !Private::IsWithinSteamLimits(Key, Value))
-			{
-				return;
-			}
+			const auto SteamKey = Steam::ToSteamText(Key);
+			const auto SteamValue = Steam::ToSteamText(Value);
 
-			Friends->SetRichPresence(StringCast<ANSICHAR>(*Key).Get(), StringCast<ANSICHAR>(*Value).Get());
+			if (!SteamValue.IsEmpty() && Private::IsWithinSteamLimits(SteamKey, SteamValue))
+			{
+				Friends->SetRichPresence(*SteamKey, *SteamValue);
+			}
 		};
 
 		if (!Presence.StatusString.IsEmpty())
 		{
-			PublishKey(StringCast<TCHAR>(Private::RichPresenceDisplayKey).Get(), Private::ToDisplayToken(Presence.StatusString));
+			PublishKey(Private::RichPresenceDisplayKey, Private::ToDisplayToken(Presence.StatusString));
 		}
 
-		PublishKey(StringCast<TCHAR>(Private::RichPresenceStatusKey).Get(), Presence.RichPresenceString);
+		PublishKey(Private::RichPresenceStatusKey, Presence.RichPresenceString);
 
 		if (Presence.Joinability != UE::Online::EUserPresenceJoinability::Unknown)
 		{

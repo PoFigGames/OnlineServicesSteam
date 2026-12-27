@@ -5,6 +5,7 @@
 #include "Steam/SteamCallTraits.h"
 #include "Steam/SteamResult.h"
 #include "SteamInterfaces.h"
+#include "SteamUtils.h"
 
 
 namespace PoFigGames::Steam::Wrappers
@@ -58,15 +59,15 @@ namespace PoFigGames::Steam::Wrappers
 				return k_uAPICallInvalid;
 			}
 
-			const auto BoardName = StringCast<ANSICHAR>(*In.BoardName);
+			const auto BoardName = ToSteamText(In.BoardName);
 
 			if (In.CreateAs.IsSet())
 			{
 				const auto& [SortMethod, DisplayType] = In.CreateAs.GetValue();
-				return Interface->FindOrCreateLeaderboard(BoardName.Get(), SortMethod, DisplayType);
+				return Interface->FindOrCreateLeaderboard(*BoardName, SortMethod, DisplayType);
 			}
 
-			return Interface->FindLeaderboard(BoardName.Get());
+			return Interface->FindLeaderboard(*BoardName);
 		}
 
 		/** Converts the response; a board Steam does not know is an answer rather than a failure. */

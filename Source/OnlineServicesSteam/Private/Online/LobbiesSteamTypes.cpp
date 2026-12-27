@@ -4,6 +4,7 @@
 
 // Project
 #include "OnlineServicesSteamLogChannels.h"
+#include "SteamUtils.h"
 #include "Online/OnlineIdSteam.h"
 #include "Steam/SteamCallDispatcher.h"
 #include "Steam/Wrappers/SteamLobby.h"
@@ -460,7 +461,7 @@ namespace PoFigGames::Online
 		// back is a local cache lookup and costs nothing.
 		const auto PublishIfChanged = [this, &UpdateParams](const TCHAR* Key, const FString& Value)
 		{
-			if (UTF8_TO_TCHAR(Prerequisites->LobbyInterfaceHandle->GetLobbyData(GetLobbySteamId(), TCHAR_TO_UTF8(Key))) != Value)
+			if (Steam::FromSteamText(Prerequisites->LobbyInterfaceHandle->GetLobbyData(GetLobbySteamId(), *Steam::ToSteamText(Key))) != Value)
 			{
 				UpdateParams.Attributes.Emplace(Steam::FSteamLobbyAttributeData { .Key = Key, .Value = Value });
 			}
@@ -630,7 +631,7 @@ namespace PoFigGames::Online
 		// Reuse the entry if one is already filed.
 		if (const TSharedPtr<FLobbyDataSteam> FindResult = Find(LobbyDetails->GetLobbySteamId()))
 		{
-			UE_LOG(LogOnlineServicesSteam, VeryVerbose, TEXT("[%s] Succeeded: Lobby data already exists. User[%s], Lobby[%s]"), UTF8_TO_TCHAR(__FUNCTION__),
+			UE_LOG(LogOnlineServicesSteam, VeryVerbose, TEXT("[%hs] Succeeded: Lobby data already exists. User[%s], Lobby[%s]"), __FUNCTION__,
 				*ToLogString(LocalAccountId), *ToLogString(FindResult->GetLobbySteamId()));
 
 			FindResult->AddUserLobbyDetails(LocalAccountId, LobbyDetails);
@@ -644,13 +645,13 @@ namespace PoFigGames::Online
 		auto Result = FLobbyDataSteam::Create(Prerequisites, LobbyId, LobbyDetails, MakeUnregisterFn());
 		if (Result.IsError())
 		{
-			UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[%s] Failed: User[%s], Lobby[%s], Result[%s]"), UTF8_TO_TCHAR(__FUNCTION__),
+			UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[%hs] Failed: User[%s], Lobby[%s], Result[%s]"), __FUNCTION__,
 				*ToLogString(LocalAccountId), *ToLogString(LobbyDetails->GetLobbySteamId()), *Result.GetErrorValue().GetLogString());
 
 			return Result;
 		}
 
-		UE_LOG(LogOnlineServicesSteam, VeryVerbose, TEXT("[%s] Succeeded: Created new lobby data. User[%s], Lobby[%s]"), UTF8_TO_TCHAR(__FUNCTION__),
+		UE_LOG(LogOnlineServicesSteam, VeryVerbose, TEXT("[%hs] Succeeded: Created new lobby data. User[%s], Lobby[%s]"), __FUNCTION__,
 			*ToLogString(LocalAccountId), *ToLogString(Result.GetOkValue()->GetLobbySteamId()));
 
 		const auto& LobbyDataSteam = Result.GetOkValue();
@@ -748,11 +749,13 @@ namespace PoFigGames::Online
 		// text and has to be compared as text.
 		if (Filter.ComparisonValue.GetType() == UE::Online::ESchemaAttributeType::Int64)
 		{
-			Matchmaking.AddRequestLobbyListNumericalFilter(TCHAR_TO_UTF8(*AttributeKey), static_cast<int32>(Filter.ComparisonValue.GetInt64()), Comparison);
+			Matchmaking.AddRequestLobbyListNumericalFilter(*Steam::ToSteamText(AttributeKey),
+				static_cast<int32>(Filter.ComparisonValue.GetInt64()), Comparison);
 		}
 		else
 		{
-			Matchmaking.AddRequestLobbyListStringFilter(TCHAR_TO_UTF8(*AttributeKey), TCHAR_TO_UTF8(*ToSteamAttributeValue(Filter.ComparisonValue)), Comparison);
+			Matchmaking.AddRequestLobbyListStringFilter(*Steam::ToSteamText(AttributeKey),
+				*Steam::ToSteamText(ToSteamAttributeValue(Filter.ComparisonValue)), Comparison);
 		}
 	}
 
@@ -834,7 +837,8 @@ namespace PoFigGames::Online
 		// Only lobbies of the very same build are worth showing: a client cannot join a version it does
 		// not share, and a development build has no business seeing a published one or the other way
 		// round. Steam does the comparison itself, so a mismatched lobby never crosses the network.
-		Prerequisites->LobbyInterfaceHandle->AddRequestLobbyListNumericalFilter(TCHAR_TO_UTF8(Steam::LobbyKeys::BuildId), GetLobbyBuildId(), k_ELobbyComparisonEqual);
+		Prerequisites->LobbyInterfaceHandle->AddRequestLobbyListNumericalFilter(*Steam::ToSteamText(Steam::LobbyKeys::BuildId),
+			GetLobbyBuildId(), k_ELobbyComparisonEqual);
 
 		// Searchable attributes are required to live in the base schema, which is why the filters can be
 		// resolved without knowing which schema any particular lobby uses.

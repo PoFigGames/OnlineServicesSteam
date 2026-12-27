@@ -7,6 +7,7 @@
 #include "Steam/SteamResult.h"
 #include "SteamInterfaces.h"
 #include "SteamLobbyKeys.h"
+#include "SteamUtils.h"
 
 
 namespace PoFigGames::Steam
@@ -400,7 +401,8 @@ namespace PoFigGames::Steam
 				{
 					if (Interface->GetLobbyDataByIndex(In.LobbyId, Index, KeyBuffer, sizeof(KeyBuffer), ValueBuffer.GetData(), ValueBuffer.Num()))
 					{
-						Snapshot.Attributes.Emplace(FSteamLobbyAttributeData { .Key = UTF8_TO_TCHAR(KeyBuffer), .Value = UTF8_TO_TCHAR(ValueBuffer.GetData()) });
+						Snapshot.Attributes.Emplace(FSteamLobbyAttributeData {
+							.Key = FromSteamText(KeyBuffer), .Value = FromSteamText(ValueBuffer.GetData()) });
 					}
 				}
 
@@ -451,10 +453,10 @@ namespace PoFigGames::Steam
 				for (const FString& Key : In.Keys)
 				{
 					// An unset attribute reads back as an empty string, which is not the same as a set one.
-					if (const ANSICHAR* Value = Interface->GetLobbyMemberData(In.LobbyId, In.MemberId, TCHAR_TO_UTF8(*Key));
+					if (const ANSICHAR* Value = Interface->GetLobbyMemberData(In.LobbyId, In.MemberId, *ToSteamText(Key));
 						Value != nullptr && *Value != '\0')
 					{
-						MemberData.Attributes.Emplace(FSteamLobbyAttributeData { .Key = Key, .Value = UTF8_TO_TCHAR(Value) });
+						MemberData.Attributes.Emplace(FSteamLobbyAttributeData { .Key = Key, .Value = FromSteamText(Value) });
 					}
 				}
 
@@ -599,7 +601,7 @@ namespace PoFigGames::Steam
 
 				for (const auto& Attribute : In.Attributes)
 				{
-					if (!Interface->SetLobbyData(In.LobbyId, TCHAR_TO_UTF8(*Attribute.Key), TCHAR_TO_UTF8(*Attribute.Value)))
+					if (!Interface->SetLobbyData(In.LobbyId, *ToSteamText(Attribute.Key), *ToSteamText(Attribute.Value)))
 					{
 						return TSteamResultOf<Result>(UE::Online::Errors::InvalidState());
 					}
@@ -608,17 +610,17 @@ namespace PoFigGames::Steam
 				for (const FString& Key : In.RemovedAttributes)
 				{
 					// Steam answers false for a key that was not there to begin with, which is not a failure.
-					Interface->DeleteLobbyData(In.LobbyId, TCHAR_TO_UTF8(*Key));
+					Interface->DeleteLobbyData(In.LobbyId, *ToSteamText(Key));
 				}
 
 				for (const auto& Attribute : In.MemberAttributes)
 				{
-					Interface->SetLobbyMemberData(In.LobbyId, TCHAR_TO_UTF8(*Attribute.Key), TCHAR_TO_UTF8(*Attribute.Value));
+					Interface->SetLobbyMemberData(In.LobbyId, *ToSteamText(Attribute.Key), *ToSteamText(Attribute.Value));
 				}
 
 				for (const FString& Key : In.RemovedMemberAttributes)
 				{
-					Interface->SetLobbyMemberData(In.LobbyId, TCHAR_TO_UTF8(*Key), "");
+					Interface->SetLobbyMemberData(In.LobbyId, *ToSteamText(Key), "");
 				}
 
 				return TSteamResultOf<Result>(Result { .LobbyId = In.LobbyId });
@@ -780,7 +782,7 @@ namespace PoFigGames::Steam
 
 				// Written the way the schema writes a boolean, otherwise the members still reading the
 				// lobby snapshot cannot translate the value back.
-				Interface->SetLobbyData(In.LobbyId, TCHAR_TO_UTF8(LobbyKeys::BeingDestroyed), TCHAR_TO_UTF8(LobbyKeys::True));
+				Interface->SetLobbyData(In.LobbyId, *ToSteamText(LobbyKeys::BeingDestroyed), *ToSteamText(LobbyKeys::True));
 				Interface->LeaveLobby(In.LobbyId);
 
 				return TSteamResultOf<Result>(Result { });

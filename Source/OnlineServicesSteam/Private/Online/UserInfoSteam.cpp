@@ -5,6 +5,7 @@
 // Project
 #include "OnlineServicesSteamLogChannels.h"
 #include "SteamInterfaces.h"
+#include "SteamUtils.h"
 #include "Online/OnlineServicesSteam.h"
 #include "Online/UserInfoUtils.h"
 #include "Steam/SteamCallDispatcher.h"
@@ -310,7 +311,7 @@ namespace PoFigGames::Online
 		auto UserInfo = MakeShared<UE::Online::FUserInfo>();
 
 		UserInfo->AccountId = InParams.AccountId;
-		UserInfo->DisplayName = StringCast<TCHAR>(Friends->GetFriendPersonaName(TargetUser.GetOkValue())).Get();
+		UserInfo->DisplayName = Steam::FromSteamText(Friends->GetFriendPersonaName(TargetUser.GetOkValue()));
 
 		return UE::Online::TOnlineResult<UE::Online::FGetUserInfo>({ .UserInfo = MoveTemp(UserInfo) });
 	}

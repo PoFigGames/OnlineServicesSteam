@@ -34,6 +34,8 @@ Joining a lobby, reworked from what the first run on live Steam with two machine
   of their next attempt.
 - A Play In Editor session which starts listening after its world is already running replicates the actors
   in it.
+- Text crosses to Steam and back as UTF-8, so names, rich presence, achievement texts and cloud file names
+  keep their characters in any language. The limits of rich presence are counted in bytes, as Steam does.
 
 ### Not yet verified
 
@@ -51,7 +53,9 @@ to be broken, but it has not been run that way, and until it has, none of it sho
 - A dedicated server hosting over the relay, with the anonymous login completing both before and after
   the net driver is asked to listen.
 - A LAN match, where a peer cannot prove who it is and the listener has to accept it anyway.
-- The friends-only join policy.
+- The friends-only join policy, and joining a friend from the friends list without an invitation.
+- Names and rich presence of friends, achievements, stats, leaderboards and cloud files whose text is not
+  ASCII. Lobby attributes and the rich presence a game publishes have been checked with Cyrillic.
 
 ## [0.9.0]
 

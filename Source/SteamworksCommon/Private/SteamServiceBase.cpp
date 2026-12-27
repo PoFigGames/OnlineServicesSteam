@@ -6,6 +6,7 @@
 #include "SteamClientService.h"
 #include "SteamInterfaces.h"
 #include "SteamServerService.h"
+#include "SteamUtils.h"
 #include "SteamworksCommonLogChannels.h"
 #include "SteamworksCommonModule.h"
 
@@ -312,8 +313,8 @@ namespace PoFigGames::Steam
 		UE_LOG(LogSteamService, Verbose, TEXT("Reporting the server to Steam: Name [%s], Map [%s], Players [%d], Bots [%d]"),
 			*ServerDetails.ServerName, *ServerDetails.MapName, ServerDetails.MaxPlayerCount, ServerDetails.BotPlayerCount);
 
-		Interface->SetServerName(TCHAR_TO_UTF8(*ServerDetails.ServerName));
-		Interface->SetMapName(TCHAR_TO_UTF8(*ServerDetails.MapName));
+		Interface->SetServerName(*ToSteamText(ServerDetails.ServerName));
+		Interface->SetMapName(*ToSteamText(ServerDetails.MapName));
 		Interface->SetMaxPlayerCount(ServerDetails.MaxPlayerCount);
 		Interface->SetBotPlayerCount(ServerDetails.BotPlayerCount);
 		Interface->SetPasswordProtected(ServerDetails.bPasswordProtected);
@@ -339,13 +340,13 @@ namespace PoFigGames::Steam
 		switch (Severity)
 		{
 			case 0:
-				UE_LOG(LogSteamService, Verbose, TEXT("Steamworks SDK: %s"), UTF8_TO_TCHAR(Message));
+				UE_LOG(LogSteamService, Verbose, TEXT("Steamworks SDK: %hs"), Message);
 				break;
 			case 1:
-				UE_LOG(LogSteamService, Warning, TEXT("Steamworks SDK: %s"), UTF8_TO_TCHAR(Message));
+				UE_LOG(LogSteamService, Warning, TEXT("Steamworks SDK: %hs"), Message);
 				break;
 			default:  // Unknown severity; new SDK?
-				UE_LOG(LogSteamService, Display, TEXT("Steamworks SDK: %s"), UTF8_TO_TCHAR(Message));
+				UE_LOG(LogSteamService, Display, TEXT("Steamworks SDK: %hs"), Message);
 				break;
 		}
 	}

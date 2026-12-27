@@ -4,6 +4,7 @@
 
 // Project
 #include "SteamPlatformConfig.h"
+#include "SteamUtils.h"
 #include "SteamworksCommonLogChannels.h"
 
 // Engine
@@ -54,7 +55,8 @@ namespace PoFigGames::Steam
 		UE_LOG(LogSteamService, Verbose, TEXT("Bringing the game server up on 0x%08X, game port %d, query port %d"), LocalServerIP, GamePort, QueryPort);
 
 		const EServerMode ServerMode = SteamServiceConfig.bVACEnabled ? eServerModeAuthenticationAndSecure : eServerModeAuthentication;
-		switch (SteamErrMsg OutErrMsg; SteamGameServer_InitEx(LocalServerIP, IntCastChecked<uint16>(GamePort), IntCastChecked<uint16>(QueryPort), ServerMode, TCHAR_TO_UTF8(*SteamServiceConfig.GameVersion), &OutErrMsg))
+		switch (SteamErrMsg OutErrMsg; SteamGameServer_InitEx(LocalServerIP, IntCastChecked<uint16>(GamePort), IntCastChecked<uint16>(QueryPort),
+			ServerMode, *ToSteamText(SteamServiceConfig.GameVersion), &OutErrMsg))
 		{
 			case k_ESteamAPIInitResult_OK:
 				break;
@@ -80,9 +82,9 @@ namespace PoFigGames::Steam
 			return false;
 		}
 
-		Interfaces.GameServer->SetModDir(TCHAR_TO_UTF8(*SteamServiceConfig.GameDirectory));
-		Interfaces.GameServer->SetProduct(TCHAR_TO_UTF8(*SteamServiceConfig.ProductName));
-		Interfaces.GameServer->SetGameDescription(TCHAR_TO_UTF8(*SteamServiceConfig.GameDescription));
+		Interfaces.GameServer->SetModDir(*ToSteamText(SteamServiceConfig.GameDirectory));
+		Interfaces.GameServer->SetProduct(*ToSteamText(SteamServiceConfig.ProductName));
+		Interfaces.GameServer->SetGameDescription(*ToSteamText(SteamServiceConfig.GameDescription));
 		Interfaces.GameServer->SetDedicatedServer(IsRunningDedicatedServer());
 
 		if (!Interfaces.GameServer->BLoggedOn())

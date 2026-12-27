@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "Containers/AnsiString.h"
 #include "CoreMinimal.h"
 
 THIRD_PARTY_INCLUDES_START
@@ -12,6 +13,20 @@ namespace PoFigGames::Steam
 {
 	/** The largest ticket Steam issues, which is also the most a server should ever be asked to read. */
 	static constexpr int32 MaxAuthSessionTicketSize { 1024 };
+
+
+	/** Text in the form Steam takes it, which is UTF-8 in plain chars. The pointer lasts as long as the string returned. */
+	inline FAnsiString ToSteamText(const FStringView Text)
+	{
+		const auto Converted = StringCast<UTF8CHAR>(Text.GetData(), Text.Len());
+		return FAnsiString::ConstructFromPtrSize(reinterpret_cast<const ANSICHAR*>(Converted.Get()), Converted.Length());
+	}
+
+	/** Text Steam answered with. It is UTF-8, which the char pointer it comes in does not say. */
+	inline FString FromSteamText(const char* Text)
+	{
+		return FString { reinterpret_cast<const UTF8CHAR*>(Text) };
+	}
 }
 
 STEAMWORKSCOMMON_API FORCEINLINE uint32 GetTypeHash(const CSteamID& SteamId)

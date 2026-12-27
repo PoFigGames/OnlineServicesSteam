@@ -8,6 +8,7 @@
 #include "SocketSubsystemSteam.h"
 #include "SteamInterfaces.h"
 #include "SteamLobbyKeys.h"
+#include "SteamUtils.h"
 #include "Online/OnlineIdSteam.h"
 #include "Online/OnlineServicesSteam.h"
 #include "Steam/SteamCallDispatcher.h"
@@ -100,7 +101,7 @@ namespace PoFigGames::Online
 	{
 		const auto GetPublishedValue = [this, LobbySteamId](const TCHAR* Key)
 		{
-			return FString { UTF8_TO_TCHAR(LobbyPrerequisites->LobbyInterfaceHandle->GetLobbyData(LobbySteamId, TCHAR_TO_UTF8(Key))) };
+			return Steam::FromSteamText(LobbyPrerequisites->LobbyInterfaceHandle->GetLobbyData(LobbySteamId, *Steam::ToSteamText(Key)));
 		};
 
 		// Every lobby this plugin has finished creating names its build, so one which does not is refused too.
@@ -188,8 +189,9 @@ namespace PoFigGames::Online
 
 		// A setting of the app in Steamworks decides which of the two carries it. The engine drops it from the
 		// command line of a build with an allow list, whatever the list names. Checked on 2026-12-27.
+		const auto LaunchOptions = Steam::FromSteamText(LaunchCommandLine);
 		FString CommandLineLobbyId { };
-		if (FParse::Value(UTF8_TO_TCHAR(LaunchCommandLine), TEXT("connect_lobby"), CommandLineLobbyId)
+		if (FParse::Value(*LaunchOptions, TEXT("connect_lobby"), CommandLineLobbyId)
 			|| FParse::Value(FCommandLine::Get(), TEXT("connect_lobby"), CommandLineLobbyId))
 		{
 			uint64 LobbyId { 0 };
