@@ -48,14 +48,15 @@ to be broken, but it has not been run that way, and until it has, none of it sho
 - A match spoken over an address, with `bUseRelay=False`.
 - Machines on different networks, where only the relay can carry the match.
 - A packaged build, and more than two players.
-- The join button of the overlay. The `steam://joinlobby` link behind an invitation works.
+- The join buttons of the overlay and of the friends list. The `steam://joinlobby` link behind them works, for an
+  invitation, for a friend without one and for a friends-only lobby, which a search does not show.
 - `+connect_lobby` handed over by Steam rather than on the command line, in a shipping build.
 - A dedicated server hosting over the relay, with the anonymous login completing both before and after
   the net driver is asked to listen.
 - A LAN match, where a peer cannot prove who it is and the listener has to accept it anyway.
-- The friends-only join policy, and joining a friend from the friends list without an invitation.
-- Names and rich presence of friends, achievements, stats, leaderboards and cloud files whose text is not
-  ASCII. Lobby attributes and the rich presence a game publishes have been checked with Cyrillic.
+- A friends-only lobby refusing a user who is not a friend of anybody in it.
+- Names of friends, achievements, stats, leaderboards and cloud files whose text is not ASCII. Lobby attributes and
+  rich presence, published and read from a friend, have been checked with Cyrillic.
 
 ## [0.9.0]
 
