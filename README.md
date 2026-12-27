@@ -407,9 +407,9 @@ a game does not have to do either by hand.
   from its cache until then: the host sees them come and leave at once.
 - **An invitation accepted while the game is closed needs a setting in Steamworks.** Steam puts
   `+connect_lobby <id>` on the command line unless the app is set to hand it over through
-  `ISteamApps::GetLaunchCommandLine`: *Use launch command line*, under Installation > General. A build made
-  with `UE_COMMAND_LINE_USES_ALLOW_LIST` never sees it on the command line: the engine keeps only arguments
-  written as `-name` or `-name=value`.
+  `ISteamApps::GetLaunchCommandLine`: *Enable using ISteamApps::GetLaunchCommandLine()*, among the Advanced
+  Options of the app's installation settings. A build made with `UE_COMMAND_LINE_USES_ALLOW_LIST` never sees
+  it on the command line: the engine keeps only arguments written as `-name` or `-name=value`.
 - **Rich presence is short, and its limits are bytes.** Steam takes a key of up to 63 bytes and a value of up
   to 255, and text travels as UTF-8, so a value holds 127 Cyrillic letters. A key or a value over the limit is
   left out with a warning in the log and the rest is published. The status string is a rich presence
