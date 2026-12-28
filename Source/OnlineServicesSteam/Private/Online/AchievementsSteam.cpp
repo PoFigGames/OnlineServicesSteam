@@ -452,8 +452,8 @@ namespace PoFigGames::Online
 					return FailWith(UE::Online::Errors::MissingInterface());
 				}
 
-				// Everything is checked before anything is set, so a request which cannot be honoured in
-				// full changes nothing at all.
+				// Everything is checked before anything is set, and what was set is taken back if Steam refuses
+				// a later one, so a request which cannot be honoured in full changes nothing at all.
 				for (const auto& AchievementId : Params.AchievementIds)
 				{
 					const auto AchievementState = LocalUserAchievementStates->Find(AchievementId);
@@ -470,12 +470,31 @@ namespace PoFigGames::Online
 					}
 				}
 
+				TArray<FAnsiString> NewlySet { };
+
 				for (const auto& AchievementId : Params.AchievementIds)
 				{
-					if (!UserStats->SetAchievement(*Steam::ToSteamText(AchievementId)))
+					const auto SteamName = Steam::ToSteamText(AchievementId);
+
+					// Asked of Steam rather than of the cache: one it already holds unlocked is not ours to take back.
+					bool bWasAchieved { false };
+					UserStats->GetAchievement(*SteamName, &bWasAchieved);
+
+					if (!UserStats->SetAchievement(*SteamName))
 					{
 						UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FAchievementsSteam::UnlockAchievements] Steam->SetAchievement Failed: Achievement [%s]"), *AchievementId);
+
+						for (const auto& SetName : NewlySet)
+						{
+							UserStats->ClearAchievement(*SetName);
+						}
+
 						return FailWith(UE::Online::Errors::RequestFailure());
+					}
+
+					if (!bWasAchieved)
+					{
+						NewlySet.Add(SteamName);
 					}
 				}
 

@@ -3,6 +3,8 @@
 #include "NetConnectionSteam.h"
 
 #include "AuthHandlerSteam.h"
+#include "Engine/Engine.h"
+#include "Engine/PendingNetGame.h"
 #include "Net/Core/Connection/NetCloseResult.h"
 #include "NetDriverSteam.h"
 #include "OnlineSocketsSteamLogChannels.h"
@@ -55,6 +57,13 @@ void UNetConnectionSteam::InitLocalConnection(UNetDriver* InDriver, FSocket* InS
 	}
 
 	RemoteAddr->SetPort(InURL.Port);
+
+	// The socket has not connected yet, so the peer is taken from the URL. Only an identity is: Steam holds an address against
+	// the one it sees the host at, which behind a router is not the one dialled (isteamuser.h, checked on 2026-12-28).
+	if (const auto AuthHandler = GetAuthHandler(); AuthHandler != nullptr && RemoteAddr->GetProtocolType() == PoFigGames::Steam::SteamRelayProtocol)
+	{
+		AuthHandler->SetPeer(static_cast<const PoFigGames::Steam::FSteamNetAddress&>(*RemoteAddr));
+	}
 
 	InitSendBuffer();
 }
@@ -319,6 +328,25 @@ void UNetConnectionSteam::SetClientLoginState(const EClientLoginState::Type NewS
 			*ToLogString(VerifiedAccount), *PlayerId.ToDebugString());
 
 		Close(ENetCloseResult::PreLoginFailure);
+	}
+}
+
+void UNetConnectionSteam::RefuseTicket()
+{
+	if (PeerSocket.IsValid())
+	{
+		PeerSocket->SetClosureReason(PoFigGames::Steam::TicketRefusedClosureReason);
+	}
+
+	Close(ENetCloseResult::PreLoginFailure);
+}
+
+void UNetConnectionSteam::ReportRefusedTicket()
+{
+	// Where the engine keeps what a server says before the map is loaded (UPendingNetGame, checked on 2026-12-28).
+	if (const auto Context = GEngine->GetWorldContextFromPendingNetGameNetDriver(Driver))
+	{
+		Context->PendingNetGame->ConnectionError = TEXT("The server did not take the Steam ticket of this player.");
 	}
 }
 

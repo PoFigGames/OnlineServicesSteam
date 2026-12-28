@@ -56,6 +56,12 @@ public:
 	 */
 	ONLINESOCKETSSTEAM_API UE::Online::FAccountId GetVerifiedAccount() const;
 
+	/** Closes the connection of a player whose ticket was not taken, and has Steam tell them that this was the reason. */
+	ONLINESOCKETSSTEAM_API void RefuseTicket();
+
+	/** Has the match this player is joining fail as refused: closed without a word, it reads as a connection which was lost. */
+	ONLINESOCKETSSTEAM_API void ReportRefusedTicket();
+
 private:
 	/** The handshake component of this connection, or null where the project did not ask for one. */
 	PoFigGames::Online::FAuthHandlerSteam* GetAuthHandler() const;

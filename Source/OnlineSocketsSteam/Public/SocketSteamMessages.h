@@ -46,7 +46,6 @@ namespace PoFigGames::Steam
 
 		ONLINESOCKETSSTEAM_API virtual bool Send(const uint8* Data, int32 Count, int32& BytesSent) override;
 		ONLINESOCKETSSTEAM_API virtual bool SendTo(const uint8* Data, int32 Count, int32& BytesSent, const FInternetAddr& Dest) override;
-		ONLINESOCKETSSTEAM_API virtual bool Recv(uint8* Data, int32 BufferSize, int32& BytesRead, ESocketReceiveFlags::Type Flags = ESocketReceiveFlags::None) override;
 		ONLINESOCKETSSTEAM_API virtual bool HasPendingData(uint32& OutPendingDataSize) override;
 		ONLINESOCKETSSTEAM_API virtual bool RecvRaw(SteamNetworkingMessage_t*& Data, int32 MaxMessages, int32& ReadCount, ESocketReceiveFlags::Type Flags = ESocketReceiveFlags::None) override;
 
@@ -58,6 +57,9 @@ namespace PoFigGames::Steam
 
 		/** Reports that a session with this peer has broken, so the socket speaking to it can be closed. */
 		ONLINESOCKETSSTEAM_API void HandleSessionFailed(const SteamNetworkingIdentity& RemoteIdentity);
+
+		/** Whether the session of this socket has broken, which is all the driver has to close the connection by. */
+		bool HasSessionFailed() const { return bSessionFailed; }
 
 		/** The channel this socket reads and writes on; the platform port of its address. */
 		int32 GetChannel() const { return Channel; }
@@ -95,6 +97,9 @@ namespace PoFigGames::Steam
 		 * promote itself and swallow every other peer's traffic.
 		 */
 		bool bOwnsChannel { false };
+
+		/** Set once Steam reports the session with the peer of this socket broken. */
+		bool bSessionFailed { false };
 
 		/** Peers a listener has taken in, and the socket handed out for each of them. */
 		TMap<uint64, TWeakPtr<FSocketSteamMessages>> AcceptedPeers { };

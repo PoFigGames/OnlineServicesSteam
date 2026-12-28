@@ -252,15 +252,16 @@ namespace PoFigGames::Steam
 
 			static TSteamResultOf<Result> Invoke(const Params& In)
 			{
-				if (ISteamGameServer* GameServer = GetSteamInterface<ISteamGameServer>())
-				{
-					GameServer->EndAuthSession(In.RemoteUserId);
-					return TSteamResultOf<Result>(Result { });
-				}
-
+				// The same order as in FSteamBeginAuthSession: a session is closed by the API which opened it.
 				if (ISteamUser* User = GetSteamInterface<ISteamUser>())
 				{
 					User->EndAuthSession(In.RemoteUserId);
+					return TSteamResultOf<Result>(Result { });
+				}
+
+				if (ISteamGameServer* GameServer = GetSteamInterface<ISteamGameServer>())
+				{
+					GameServer->EndAuthSession(In.RemoteUserId);
 					return TSteamResultOf<Result>(Result { });
 				}
 
@@ -302,12 +303,12 @@ namespace PoFigGames::Steam
 			/**
 			 * Which API this call goes through, and therefore which pipe answers it; see CSteamPipedOp.
 			 *
-			 * A process holding a game server verifies through it even when it also holds a client, because
-			 * the session belongs to the server the player is joining.
+			 * A ticket is bound to the identity the player joined, and a process holding a client listens on
+			 * that player's identity even when it also holds a game server.
 			 */
-			static bool UsesGameServerPipe() { return GetSteamInterface<ISteamGameServer>() != nullptr; }
+			static bool UsesGameServerPipe() { return GetSteamInterface<ISteamUser>() == nullptr; }
 
-			/** Verifies through the game server API when this process runs one, and through the client API otherwise. */
+			/** Verifies through the client API when this process holds one, and through the game server API otherwise. */
 			static ESteamInvokeState Invoke(const Params& In, TSteamResultOf<Result>& OutResult)
 			{
 				if (!In.RemoteUserId.IsValid() || In.TicketBytes.IsEmpty())
@@ -318,13 +319,13 @@ namespace PoFigGames::Steam
 
 				EBeginAuthSessionResult BeginResult { k_EBeginAuthSessionResultInvalidTicket };
 
-				if (UsesGameServerPipe())
-				{
-					BeginResult = GetSteamInterface<ISteamGameServer>()->BeginAuthSession(In.TicketBytes.GetData(), In.TicketBytes.Num(), In.RemoteUserId);
-				}
-				else if (ISteamUser* User = GetSteamInterface<ISteamUser>())
+				if (ISteamUser* User = GetSteamInterface<ISteamUser>())
 				{
 					BeginResult = User->BeginAuthSession(In.TicketBytes.GetData(), In.TicketBytes.Num(), In.RemoteUserId);
+				}
+				else if (ISteamGameServer* GameServer = GetSteamInterface<ISteamGameServer>())
+				{
+					BeginResult = GameServer->BeginAuthSession(In.TicketBytes.GetData(), In.TicketBytes.Num(), In.RemoteUserId);
 				}
 				else
 				{
@@ -406,6 +407,7 @@ namespace PoFigGames::Steam
 						return UE::Online::Errors::Cancelled();
 					case k_EAuthSessionResponseAuthTicketInvalidAlreadyUsed:
 					case k_EAuthSessionResponseAuthTicketInvalid:
+					case k_EAuthSessionResponseAuthTicketNetworkIdentityFailure:
 						return UE::Online::Errors::InvalidCreds();
 					default:
 						return UE::Online::Errors::Unknown();

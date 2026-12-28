@@ -365,7 +365,8 @@ challenge and before the engine has a login to refuse. The joining player asks S
 offers it; the server puts it to Steam and waits. Nothing reaches the game until Steam has vouched for the
 account: a refusal, an error, or no answer at all closes the connection where it stands. Over the relay
 the ticket also has to name the identity Steam signed for that connection, and a client that then logs in
-as somebody else is closed too.
+as somebody else is closed too. It is issued for the host being joined, so that host cannot show it on to
+another; a ticket shown to a plain address is not bound to anybody.
 
 The account that was proved is on the connection, so a game that wants to hold its own login against it
 can ask `UNetConnectionSteam::GetVerifiedAccount()`.
@@ -381,9 +382,8 @@ A dedicated server brings up the game server API only, and therefore registers e
 lobbies — Steam matchmaking belongs to the client API.
 
 `bInitServerOnClient=True` brings the game server API up on a client as well. A listen server does not
-need it to host: over the relay it listens on the identity of the player running it. What it buys is
-hosting *before* that player has signed in — the listener is held open across the login — and verifying
-a joining player's ticket through the game server API rather than the client one.
+need it to host: over the relay it listens on the identity of the player running it, and verifies the
+tickets of joining players as that player.
 
 The socket layer announces the server's listen address, and the services layer binds it to the lobby;
 a game does not have to do either by hand.

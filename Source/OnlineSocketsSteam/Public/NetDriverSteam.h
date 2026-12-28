@@ -110,7 +110,7 @@ protected:
 
 	ONLINESOCKETSSTEAM_API void OnConnectionCreated(uint32 ListenParentHandle, uint32 SocketHandle);
 	ONLINESOCKETSSTEAM_API void OnConnectionUpdated(uint32 SocketHandle, int32 NewState);
-	ONLINESOCKETSSTEAM_API void OnConnectionDisconnected(uint32 SocketHandle);
+	ONLINESOCKETSSTEAM_API void OnConnectionDisconnected(uint32 SocketHandle, int32 ClosureReason);
 
 private:
 	/** When this dispatch has to stop reading, and how many packets are left until that is tested again. */

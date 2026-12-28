@@ -45,9 +45,9 @@ namespace PoFigGames::Online
 		/**
 		 * Tells this end who the transport says the other end is.
 		 *
-		 * Two things are held against it. A ticket is issued for this peer alone, so a host cannot show it
-		 * on to another host as its own; and where the relay signed the identity, a ticket naming any other
-		 * account is refused. A plain address signs nothing, so only the first of those applies there.
+		 * Two things are held against it over the relay. A client's ticket is issued for this peer alone, so a
+		 * host cannot show it on to another host as its own; and a server refuses a ticket naming any account
+		 * but the one the relay signed. Neither applies on a plain address, which proves nothing.
 		 */
 		ONLINESOCKETSSTEAM_API void SetPeer(const PoFigGames::Steam::FSteamNetAddress& InPeer);
 

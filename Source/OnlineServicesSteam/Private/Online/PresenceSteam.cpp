@@ -301,7 +301,12 @@ namespace PoFigGames::Online
 			return;
 		}
 
-		auto Presence = ReadUserPresence(TargetAccountId, TargetSteamId);
+		const auto LocalAccountId = GetLocalAccountId();
+
+		// Steam gives back less than the game published, so the local user keeps the copy of what was.
+		auto Presence = TargetAccountId == LocalAccountId
+			? GetLocalPresence(TargetAccountId, TargetSteamId)
+			: ReadUserPresence(TargetAccountId, TargetSteamId);
 		CachedPresences.Emplace(TargetAccountId, Presence);
 
 		if (!WatchedUsers.Contains(TargetAccountId))
@@ -309,7 +314,7 @@ namespace PoFigGames::Online
 			return;
 		}
 
-		if (const auto LocalAccountId = GetLocalAccountId(); LocalAccountId.IsValid())
+		if (LocalAccountId.IsValid())
 		{
 			OnPresenceUpdatedEvent.Broadcast(UE::Online::FPresenceUpdated { .LocalAccountId = LocalAccountId, .UpdatedPresence = MoveTemp(Presence) });
 		}

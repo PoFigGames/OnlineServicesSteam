@@ -190,9 +190,13 @@ namespace PoFigGames::Steam
 		UE_LOG(LogOnlineSocketsSteam, Log, TEXT("The message session with %llu failed: %hs"),
 			Message->m_info.m_identityRemote.GetSteamID64(), Message->m_info.m_szEndDebug);
 
-		if (const auto ChannelOwner = FindMessagesChannelOwner())
+		// A session is shared by every channel spoken to that peer, so each socket reading one is told.
+		for (const auto& OwnedSocket : OwnedSockets)
 		{
-			ChannelOwner->HandleSessionFailed(Message->m_info.m_identityRemote);
+			if (const auto MessagesSocket = StaticCastSharedRef<FSocketSteamMessages>(OwnedSocket); MessagesSocket->OwnsChannel())
+			{
+				MessagesSocket->HandleSessionFailed(Message->m_info.m_identityRemote);
+			}
 		}
 	}
 
@@ -888,7 +892,7 @@ namespace PoFigGames::Steam
 
 				if (const auto NetDriver = SocketInfo->NetDriver.Get())
 				{
-					NetDriver->OnConnectionDisconnected(Message->m_hConn);
+					NetDriver->OnConnectionDisconnected(Message->m_hConn, Message->m_info.m_eEndReason);
 				}
 
 				// A connection which went away because its listen socket was destroyed is already accounted for,

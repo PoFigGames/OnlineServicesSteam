@@ -298,7 +298,7 @@ namespace PoFigGames::Steam
 			: TSharedPtr<FSteamServerService> { };
 
 		UE_CLOG(!bIsDedicatedServer && Config.bInitServerOnClient && ClientService.IsValid() && !ServerService.IsValid(),
-			LogSteamService, Warning, TEXT("Failed to initialize the Steam game server API, hosting is not available"));
+			LogSteamService, Warning, TEXT("Failed to initialize the Steam game server API that bInitServerOnClient asks for; a listen server over the relay does not need it"));
 	}
 
 	void SetSteamServerDetails(const FSteamServerDetails& ServerDetails)

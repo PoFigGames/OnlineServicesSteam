@@ -110,8 +110,8 @@ namespace PoFigGames::Steam
 
 		// The subsystem files sockets under their Steam connection handle, and this transport has none, so
 		// there is nothing to file here: a messages socket is found by the identity of its peer instead. The
-		// same handle check makes LinkNetDriver and DestroySocket's lookup no-ops on these sockets, which is
-		// why an accepted socket's connection is never told that its socket went away.
+		// same handle check makes LinkNetDriver and DestroySocket's lookup no-ops on these sockets, so the
+		// driver asks HasSessionFailed instead of being told.
 		UE_LOG(LogOnlineSocketsSteam, Verbose, TEXT("Listening for messages on channel %d"), Channel);
 
 		return true;
@@ -216,9 +216,16 @@ namespace PoFigGames::Steam
 		if (const TSharedPtr<FSocketSteamMessages> PeerSocket = FindPeerSocket(RemoteIdentity))
 		{
 			PeerSocket->Close();
+			PeerSocket->bSessionFailed = true;
 		}
 
 		AcceptedPeers.Remove(RemoteIdentity.GetSteamID64());
+
+		// A socket which connected out speaks to the peer itself.
+		if (!bIsListenSocket && PeerAddress == FSteamNetAddress(RemoteIdentity))
+		{
+			bSessionFailed = true;
+		}
 	}
 
 	bool FSocketSteamMessages::SendTo(const uint8* Data, int32 Count, int32& BytesSent, const FInternetAddr& Dest)
@@ -285,50 +292,6 @@ namespace PoFigGames::Steam
 		return SendTo(Data, Count, BytesSent, PeerAddress);
 	}
 
-	bool FSocketSteamMessages::Recv(uint8* Data, int32 BufferSize, int32& BytesRead, ESocketReceiveFlags::Type Flags)
-	{
-		BytesRead = 0;
-
-		if (Flags == ESocketReceiveFlags::Peek)
-		{
-			uint32 PendingSize { 0 };
-			if (!HasPendingData(PendingSize) || PendingSize > static_cast<uint32>(BufferSize))
-			{
-				return false;
-			}
-
-			FMemory::Memcpy(Data, PendingData->GetData(), PendingSize);
-			BytesRead = static_cast<int32>(PendingSize);
-
-			return true;
-		}
-
-		FSteamNetworkingMessagePtr Message = bHasPendingData ? MoveTemp(PendingData) : TakeNextMessage();
-		bHasPendingData = false;
-
-		if (!Message.IsValid())
-		{
-			SocketSubsystem->SetLastSocketError(SE_EWOULDBLOCK);
-			return false;
-		}
-
-		if (static_cast<int32>(Message->GetSize()) > BufferSize)
-		{
-			UE_LOG(LogOnlineSocketsSteam, Warning, TEXT("A message of %u bytes does not fit the %d byte buffer and was dropped"),
-				Message->GetSize(), BufferSize);
-
-			SocketSubsystem->SetLastSocketError(SE_EMSGSIZE);
-			return false;
-		}
-
-		BytesRead = static_cast<int32>(Message->GetSize());
-		FMemory::Memcpy(Data, Message->GetData(), BytesRead);
-
-		SocketSubsystem->SetLastSocketError(SE_NO_ERROR);
-
-		return true;
-	}
-
 	bool FSocketSteamMessages::HasPendingData(uint32& OutPendingDataSize)
 	{
 		OutPendingDataSize = 0;
@@ -374,7 +337,7 @@ namespace PoFigGames::Steam
 		Data = Message.Release();
 		ReadCount = Data != nullptr ? 1 : 0;
 
-		return true;
+		return Data != nullptr || !bSessionFailed;
 	}
 
 	bool FSocketSteamMessages::GetPeerAddress(FInternetAddr& OutAddr)

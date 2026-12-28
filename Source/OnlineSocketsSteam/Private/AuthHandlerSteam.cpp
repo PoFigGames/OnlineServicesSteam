@@ -409,7 +409,7 @@ namespace PoFigGames::Online
 		// (UNetConnection::Close, checked on 2026-09-15).
 		if (const auto RefusedConnection = Connection.Get())
 		{
-			RefusedConnection->Close(ENetCloseResult::PreLoginFailure);
+			RefusedConnection->RefuseTicket();
 		}
 	}
 
@@ -607,6 +607,11 @@ namespace PoFigGames::Online
 				// The server has already closed its end, so there is nothing left to finish the handshake
 				// for; closing here too turns a minute of timing out into an answer.
 				UE_LOG(LogOnlineSocketsSteam, Warning, TEXT("[FAuthHandlerSteam] The server would not take the ticket; the connection is refused."));
+
+				if (const auto RefusedConnection = Connection.Get())
+				{
+					RefusedConnection->ReportRefusedTicket();
+				}
 
 				Packet.SetError();
 

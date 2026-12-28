@@ -37,7 +37,9 @@ namespace PoFigGames::Steam
 	public:
 		ONLINESOCKETSSTEAM_API FSocketSubsystemSteam()
 			: OnMessagesSessionRequestCallback(this, &FSocketSubsystemSteam::OnMessagesSessionRequest)
+			, OnServerMessagesSessionRequestCallback(this, &FSocketSubsystemSteam::OnMessagesSessionRequest)
 			, OnMessagesSessionFailedCallback(this, &FSocketSubsystemSteam::OnMessagesSessionFailed)
+			, OnServerMessagesSessionFailedCallback(this, &FSocketSubsystemSteam::OnMessagesSessionFailed)
 			, OnClientConnectionStatusChangedCallback(this, &FSocketSubsystemSteam::OnConnectionStatusChanged)
 			, OnServerConnectionStatusChangedCallback(this, &FSocketSubsystemSteam::OnConnectionStatusChanged)
 		{
@@ -206,8 +208,7 @@ namespace PoFigGames::Steam
 		 * The socket reading the channel of the connectionless transport, if this process has one.
 		 *
 		 * On a host that is the socket which was listened on; on a client it is the socket which connected
-		 * out, because nobody accepted it and so nobody reads the channel on its behalf. Asking for a listen
-		 * socket alone left a client with no way to hear that its session had failed.
+		 * out, because nobody accepted it and so nobody reads the channel on its behalf.
 		 */
 		ONLINESOCKETSSTEAM_API TSharedPtr<FSocketSteamMessages> FindMessagesChannelOwner() const;
 
@@ -221,9 +222,12 @@ namespace PoFigGames::Steam
 		 */
 		ONLINESOCKETSSTEAM_API void OnConnectionStatusChanged(SteamNetConnectionStatusChangedCallback_t* Message);
 
-		// Registered for the lifetime of the subsystem; they answer for the connectionless transport only.
+		// Registered for the lifetime of the subsystem; they answer for the connectionless transport only. A
+		// dedicated server is answered on the game server pipe and everybody else on the client one.
 		CCallback<FSocketSubsystemSteam, SteamNetworkingMessagesSessionRequest_t> OnMessagesSessionRequestCallback;
+		CCallback<FSocketSubsystemSteam, SteamNetworkingMessagesSessionRequest_t, true> OnServerMessagesSessionRequestCallback;
 		CCallback<FSocketSubsystemSteam, SteamNetworkingMessagesSessionFailed_t> OnMessagesSessionFailedCallback;
+		CCallback<FSocketSubsystemSteam, SteamNetworkingMessagesSessionFailed_t, true> OnServerMessagesSessionFailedCallback;
 
 		// Both pipes are listened to, because which of them delivers these on a client hosted listen server
 		// is decided by how the process came up.

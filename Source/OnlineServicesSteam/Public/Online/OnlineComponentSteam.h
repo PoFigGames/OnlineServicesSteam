@@ -68,14 +68,19 @@ namespace PoFigGames::Online
 		}
 
 		/**
-		 * The account of the user running the Steam client, or an invalid id while the registry does not know them.
-		 * It stays valid after a logout.
+		 * The account of the user running the Steam client, or an invalid id while they are not signed in here.
 		 */
 		UE::Online::FAccountId GetLocalAccountId() const
 		{
-			if (const auto SteamUser = Steam::GetSteamInterface<ISteamUser>())
+			const auto SteamUser = Steam::GetSteamInterface<ISteamUser>();
+			const auto Auth = this->Services.GetAuthInterface();
+
+			if (SteamUser != nullptr && Auth.IsValid())
 			{
-				return FindAccountId(const_cast<ISteamUser*>(SteamUser)->GetSteamID());
+				if (const auto LocalAccountId = FindAccountId(SteamUser->GetSteamID()); LocalAccountId.IsValid() && Auth->IsLoggedIn(LocalAccountId))
+				{
+					return LocalAccountId;
+				}
 			}
 
 			return UE::Online::FAccountId { };

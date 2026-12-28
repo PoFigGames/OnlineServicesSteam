@@ -210,10 +210,8 @@ namespace PoFigGames::Online
 			return;
 		}
 
-		const auto Auth = Services.GetAuthInterface();
 		const auto LocalAccountId = GetLocalAccountId();
-
-		if (!Auth.IsValid() || !LocalAccountId.IsValid() || !Auth->IsLoggedIn(LocalAccountId))
+		if (!LocalAccountId.IsValid())
 		{
 			return;
 		}
@@ -819,7 +817,7 @@ namespace PoFigGames::Online
 				const auto& Params = InAsyncOp.GetParams();
 				const auto& LobbyData = GetOpDataChecked<TSharedRef<FLobbyDataSteam>>(InAsyncOp, LobbyDataKey);
 
-				UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::JoinLobby] ModifyLobbyMemberDataImpl Failed: User [%s], Lobby [%s], Result [%s]"),
+				UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::JoinLobby] ModifyLobbyDataImpl Failed: User [%s], Lobby [%s], Result [%s]"),
 					*ToLogString(Params.LocalAccountId), *ToLogString(LobbyData->GetLobbySteamId()), *Result.GetErrorValue().GetLogString());
 
 				return LeaveLobbyDuringJoin(InAsyncOp, MoveTemp(Result.GetErrorValue()));
@@ -1773,7 +1771,7 @@ namespace PoFigGames::Online
 				const auto& Params = InAsyncOp.GetParams();
 				const auto& LobbyData = GetOpDataChecked<TSharedRef<FLobbyDataSteam>>(InAsyncOp, LobbyDataKey);
 
-				UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::ModifyLobbyAttributes] ModifyLobbyMemberDataImpl Failed: User [%s], Lobby [%s], Result [%s]"),
+				UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::ModifyLobbyAttributes] ModifyLobbyDataImpl Failed: User [%s], Lobby [%s], Result [%s]"),
 					*ToLogString(Params.LocalAccountId), *ToLogString(LobbyData->GetLobbySteamId()), *Result.GetErrorValue().GetLogString());
 
 				InAsyncOp.SetError(MoveTemp(Result.GetErrorValue()));
@@ -1872,7 +1870,7 @@ namespace PoFigGames::Online
 				const auto& Params = InAsyncOp.GetParams();
 				const auto& LobbyData = GetOpDataChecked<TSharedRef<FLobbyDataSteam>>(InAsyncOp, LobbyDataKey);
 
-				UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::ModifyLobbyMemberAttributes] ModifyLobbyMemberDataImpl Failed: User [%s], Lobby [%s], Result [%s]"),
+				UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FLobbiesSteam::ModifyLobbyMemberAttributes] ModifyLobbyDataImpl Failed: User [%s], Lobby [%s], Result [%s]"),
 					*ToLogString(Params.LocalAccountId), *ToLogString(LobbyData->GetLobbySteamId()), *Result.GetErrorValue().GetLogString());
 
 				InAsyncOp.SetError(MoveTemp(Result.GetErrorValue()));

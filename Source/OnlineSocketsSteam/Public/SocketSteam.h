@@ -20,6 +20,9 @@ namespace PoFigGames::Steam
 {
 	class FSocketSubsystemSteam;
 
+	/** Why a server closed the connection of a player whose ticket it did not take: out of the range Steam leaves to the application. */
+	inline constexpr auto TicketRefusedClosureReason = static_cast<ESteamNetConnectionEnd>(k_ESteamNetConnectionEnd_App_Min + 1);
+
 	/**
 	 * @struct FSteamNetworkingMessageDeleter
 	 *

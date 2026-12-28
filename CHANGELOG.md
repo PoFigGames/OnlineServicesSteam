@@ -8,6 +8,28 @@ While the version stays below 1.0 the public API is not stable: anything may cha
 and no deprecation is promised. 1.0 is what this becomes once the whole of it has been exercised against
 live Steam on more than one machine — see [Not yet verified](#not-yet-verified) for what that still means.
 
+## [Unreleased]
+
+### Changed
+
+- With `bInitServerOnClient` a listen server verifies tickets as the player running it rather than as the game
+  server: that player is who it listens as, and so who the tickets are issued for.
+
+### Fixed
+
+- The ticket of a joining player is issued for the host being joined, so that host cannot show it on to another.
+  This holds over the relay; a ticket shown to a plain address is not bound to anybody.
+- A player whose ticket the server did not take is told that the server refused them, not that the connection was lost.
+- On the `ISteamNetworkingMessages` transport a session which broke closes its connection on both ends rather than
+  leaving it to time out, and a dedicated server hears of sessions at all.
+- A batch of achievements Steam refuses part of leaves none of them set.
+- The presence a game published is no longer replaced by the part of it Steam gives back.
+- Lobby, presence and social events are not answered on behalf of a user who has logged out.
+
+### Not yet verified
+
+- Verifying tickets with `bInitServerOnClient`, and the `ISteamNetworkingMessages` transport after these changes.
+
 ## [0.9.1]
 
 Joining a lobby, reworked from what the first run on live Steam with two machines showed.

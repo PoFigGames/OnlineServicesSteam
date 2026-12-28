@@ -5,6 +5,7 @@
 #include "OnlineSocketsSteamLogChannels.h"
 #include "SocketSubsystemSteam.h"
 #include "SocketSteam.h"
+#include "SocketSteamMessages.h"
 #include "NetConnectionSteam.h"
 #include "SteamInterfaces.h"
 #include "SteamServiceBase.h"
@@ -273,7 +274,7 @@ void UNetDriverSteam::OnConnectionCreated(uint32 ListenParentHandle, uint32 Sock
 	else
 	{
 		NetworkingSockets->CloseConnection(SocketHandle, k_ESteamNetConnectionEnd_App_Generic, "Not ours to answer", false);
-		UE_LOG(LogOnlineSocketsSteam, Log, TEXT("Refused a connection that arrived on somebody else's listener"));
+		UE_LOG(LogOnlineSocketsSteam, Log, TEXT("Refused a connection: this world is not accepting any now"));
 	}
 }
 
@@ -300,14 +301,19 @@ void UNetDriverSteam::OnConnectionUpdated(uint32 SocketHandle, int32 NewState)
 	}
 }
 
-void UNetDriverSteam::OnConnectionDisconnected(uint32 SocketHandle)
+void UNetDriverSteam::OnConnectionDisconnected(uint32 SocketHandle, const int32 ClosureReason)
 {
 	if (UNetConnection* SocketConnection = ServerConnection ? ToRawPtr(ServerConnection) : FindClientConnectionForHandle(SocketHandle))
 	{
+		if (SocketConnection == ServerConnection && ClosureReason == PoFigGames::Steam::TicketRefusedClosureReason)
+		{
+			CastChecked<UNetConnectionSteam>(SocketConnection)->ReportRefusedTicket();
+		}
+
 		SocketConnection->SetConnectionState(USOCK_Closed);
 	}
 
-	UE_LOG(LogOnlineSocketsSteam, Verbose, TEXT("Connection %u has gone away"), SocketHandle);
+	UE_LOG(LogOnlineSocketsSteam, Verbose, TEXT("Connection %u has gone away, reason %d"), SocketHandle, ClosureReason);
 }
 
 bool UNetDriverSteam::InitBase(bool bInitAsClient, FNetworkNotify* InNotify, const FURL& URL, bool bReuseAddressAndPort, FString& Error)
@@ -656,6 +662,14 @@ void UNetDriverSteam::ReceiveMessagesOnSocket(const TSharedPtr<PoFigGames::Steam
 {
 	if (!FromSocket.IsValid())
 	{
+		return;
+	}
+
+	// This transport has no connection to report closed, so a session which broke is noticed here.
+	if (ForConnection != nullptr && static_cast<const PoFigGames::Steam::FSocketSteamMessages&>(*FromSocket).HasSessionFailed())
+	{
+		ForConnection->SetConnectionState(USOCK_Closed);
+
 		return;
 	}
 
