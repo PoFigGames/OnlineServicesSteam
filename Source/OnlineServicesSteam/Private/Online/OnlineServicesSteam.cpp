@@ -88,7 +88,7 @@ namespace PoFigGames::Online
 
 		LoadConfig(CallConfig);
 
-		// Broadcast callbacks have to be registered on the pipe of the API this instance actually brought up.
+		// Broadcast callbacks have to be registered on the pipe of the API this instance uses.
 		CallDispatcher = MakeUnique<Steam::FSteamCallDispatcher>(ClientService.IsValid()
 			? Steam::ESteamCallContext::Client
 			: Steam::ESteamCallContext::GameServer);
@@ -102,8 +102,7 @@ namespace PoFigGames::Online
 		FOnlineServicesCommon::Destroy();
 
 		// A request in flight answers a component, so the requests are given up first, while the components
-		// they would answer are still there to hear it. Nothing may be waiting on a Steam callback once the
-		// API below is shut down either.
+		// they would answer are still there to hear it.
 		if (CallDispatcher)
 		{
 			CallDispatcher->CancelAll(UE::Online::Errors::Cancelled());

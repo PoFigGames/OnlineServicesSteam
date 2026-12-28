@@ -134,7 +134,7 @@ namespace PoFigGames::Online::Private
 	/**
 	 * @struct FAuthVerdictMessage
 	 *
-	 * @brief A server saying whether the proof was even accepted for checking.
+	 * @brief A server saying whether the services vouched for the player.
 	 */
 	struct FAuthVerdictMessage : FAuthHeader
 	{
@@ -520,8 +520,7 @@ namespace PoFigGames::Online
 
 			if (!Auth.IsValid())
 			{
-				// The handler only enables itself where there is a provider, so this is one that went away
-				// mid-handshake. Nobody can be checked, and letting them in unchecked is not the answer.
+				// Not expected: the exchange starts only where there is a provider, and holds on to it.
 				Refuse(Packet, TEXT("This server has no online services left to check a ticket with"));
 
 				return;

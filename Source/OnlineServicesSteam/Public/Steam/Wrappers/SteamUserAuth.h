@@ -10,8 +10,6 @@
 
 namespace PoFigGames::Steam
 {
-	/** Largest session ticket Steam hands out; the web API one has its own, larger, limit. */
-
 	/**
 	 * @struct FSteamAuthTicketData
 	 *
@@ -120,7 +118,7 @@ namespace PoFigGames::Steam
 				/** Identity the ticket is bound to; the backend has to present the same string. */
 				FString Identity { };
 
-				/** Filled in by MakeResult: the request owns the ticket it issued. */
+				/** The handle is filled in by Invoke and the bytes by MakeResult: the request owns the ticket it issued. */
 				TSharedRef<FSteamAuthTicketData> Ticket { MakeShared<FSteamAuthTicketData>() };
 			};
 
@@ -309,7 +307,7 @@ namespace PoFigGames::Steam
 			 */
 			static bool UsesGameServerPipe() { return GetSteamInterface<ISteamGameServer>() != nullptr; }
 
-			/** A dedicated server verifies through the game server API; a listen server through the client one. */
+			/** Verifies through the game server API when this process runs one, and through the client API otherwise. */
 			static ESteamInvokeState Invoke(const Params& In, TSteamResultOf<Result>& OutResult)
 			{
 				if (!In.RemoteUserId.IsValid() || In.TicketBytes.IsEmpty())

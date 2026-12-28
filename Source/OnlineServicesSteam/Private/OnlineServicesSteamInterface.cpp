@@ -405,7 +405,7 @@ void UOnlineServicesSteamInterface::DumpSessionState(UWorld* World)
 
 void UOnlineServicesSteamInterface::DumpPartyState(UWorld* World)
 {
-	// A party is a lobby here, and the lobby interface is what prints its own state.
+	// A party is a lobby here, and the lobby interface has nothing that prints its state.
 }
 
 void UOnlineServicesSteamInterface::DumpVoiceState(UWorld* World)

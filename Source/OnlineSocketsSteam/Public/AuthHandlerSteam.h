@@ -55,7 +55,8 @@ namespace PoFigGames::Online
 		ONLINESOCKETSSTEAM_API void SetConnection(UNetConnectionSteam* InConnection);
 
 		/**
-		 * The account the peer offered and the services vouched for, empty until they have.
+		 * The account the peer offered. The services have vouched for it once the handshake is over, not before;
+		 * on a client it is the local account.
 		 *
 		 * Over the relay it is also the identity Steam authenticated for the connection, because a ticket
 		 * naming anybody else is refused; on a plain address there is nothing to hold it against.

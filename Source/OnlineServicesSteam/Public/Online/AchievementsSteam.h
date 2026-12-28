@@ -25,8 +25,8 @@ namespace PoFigGames::Online
 	 * The definitions Steam publishes are thinner than the ones the interface describes: there is a single
 	 * name and description rather than a locked and an unlocked pair, no flavour text, and a single icon,
 	 * the one matching the current state of the achievement. Progress is not readable either, so an
-	 * achievement is either locked or unlocked unless the game reports progress through the stats which
-	 * back it. Everything the interface asks for and Steam does not have is left empty rather than filled
+	 * achievement is either locked or unlocked unless the game calls IndicateAchievementProgress, whose
+	 * announcement carries it. Everything the interface asks for and Steam does not have is left empty rather than filled
 	 * with a placeholder.
 	 */
 	class FAchievementsSteam : public TOnlineComponentSteam<UE::Online::FAchievementsCommon>

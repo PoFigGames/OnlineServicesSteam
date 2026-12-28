@@ -67,7 +67,10 @@ namespace PoFigGames::Online
 			return GetCallDispatcher().template CallSync<SteamOpType>(Params);
 		}
 
-		/** The account of the signed in local user, or an invalid id while nobody is signed in. */
+		/**
+		 * The account of the user running the Steam client, or an invalid id while the registry does not know them.
+		 * It stays valid after a logout.
+		 */
 		UE::Online::FAccountId GetLocalAccountId() const
 		{
 			if (const auto SteamUser = Steam::GetSteamInterface<ISteamUser>())

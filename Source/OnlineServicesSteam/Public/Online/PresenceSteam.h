@@ -26,7 +26,7 @@ namespace PoFigGames::Online
 	 * Two of the keys are Steam's own and are filled in from the fields of the interface which mean the
 	 * same thing: steam_display names a localisation token the Steam client renders in the language of
 	 * whoever is looking, which is what the status string of a presence update is, and status is the plain
-	 * text older clients show beside the user. Everything else the game publishes is passed through under
+	 * text of the "view game info" dialog in the friends list. Everything else the game publishes is passed through under
 	 * its own name.
 	 *
 	 * Steam keeps the rich presence of somebody the local user can actually see, which means friends and

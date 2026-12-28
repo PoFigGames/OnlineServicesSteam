@@ -64,19 +64,19 @@ namespace PoFigGames::Steam
 		ESteamTransport Transport { ESteamTransport::Sockets };
 
 		/**
-		 * Whether a client also brings the game server API up, so that it can host a listen server.
+		 * Whether a client also brings the game server API up.
 		 *
-		 * A dedicated server always runs the game server API and never this; a client which will only ever
-		 * join somebody else's game does not need it either.
+		 * Not needed to host over the relay, where a listen server listens on the player's own identity. A
+		 * dedicated server always runs the game server API and never reads this.
 		 */
 		bool bInitServerOnClient { false };
 
 		/**
 		 * Whether a game started outside of Steam relaunches itself through the client.
 		 *
-		 * Steam only talks to a process it started, so a build run straight from the editor or from a
-		 * folder has no API at all unless it is restarted through Steam. Off while developing, on for a
-		 * build which is published.
+		 * Steam only talks to a process it started, or to one with steam_appid.txt beside it. A development
+		 * build writes that file itself, so this does nothing there; a Test or Shipping build run from a
+		 * folder has no API at all unless it is restarted through Steam. On for a build which is published.
 		 */
 		bool bRelaunchInSteam { false };
 
@@ -130,8 +130,8 @@ namespace PoFigGames::Steam
 		/**
 		 * Version the game server reports.
 		 *
-		 * Steam compares it against what a client is running to tell whether the two can play together,
-		 * so it has to change whenever a build stops being compatible with the previous one.
+		 * The master server lists only the servers of the latest version (steam_gameserver.h, checked on
+		 * 2026-12-28), so it has to change whenever a build stops being compatible with the previous one.
 		 */
 		FString GameVersion { FEngineVersion::Current().ToString(EVersionComponent::Changelist) };
 

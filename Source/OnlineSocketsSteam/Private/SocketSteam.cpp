@@ -53,7 +53,7 @@ namespace PoFigGames::Steam
 		// connection happened to share the number.
 		if (bIsListenSocket)
 		{
-			// Steam tears down every connection a listen socket accepted, so they are dropped here first.
+			// Steam tears down every connection a listen socket accepted; their records are dropped below.
 			if (!NetworkingSockets->CloseListenSocket(SteamHandle))
 			{
 				UE_LOG(LogOnlineSocketsSteam, Warning, TEXT("Steam refused to close listen socket %u"), SteamHandle);
@@ -488,8 +488,7 @@ namespace PoFigGames::Steam
 		const auto bSuccess = NetworkingUtils->SetConnectionConfigValueInt32(SteamHandle, k_ESteamNetworkingConfig_SendBufferSize, Size);
 
 		// The size is read back either way, so the caller learns what it actually got. The read can fail on
-		// its own — the driver sizes the socket while the handle is still invalid — and says so by leaving
-		// the answer at -1 rather than by leaving it undisturbed.
+		// its own, for one while the handle is still invalid, and the answer is then -1.
 		auto ConfigValueSize = sizeof(int32);
 		const auto ReadResult = NetworkingUtils->GetConfigValue(k_ESteamNetworkingConfig_SendBufferSize,
 			k_ESteamNetworkingConfig_Connection, SteamHandle, nullptr, &NewSize, &ConfigValueSize);
@@ -504,7 +503,7 @@ namespace PoFigGames::Steam
 
 	bool FSocketSteam::SetReceiveBufferSize(int32 Size, int32& NewSize)
 	{
-		// Steam sizes both directions with one setting.
+		// One size for both. Steam has a receive limit of its own, RecvBufferSize, which is not set here.
 		return SetSendBufferSize(Size, NewSize);
 	}
 

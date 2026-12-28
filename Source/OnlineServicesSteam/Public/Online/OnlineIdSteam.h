@@ -23,7 +23,7 @@ namespace PoFigGames::Online
 	/**
 	 * @class FOnlineAccountIdRegistrySteam
 	 *
-	 * @brief Account id registry specifically for Steam ids which are segmented.
+	 * @brief Account id registry keyed by SteamID.
 	 */
 	class FOnlineAccountIdRegistrySteam : public IOnlineAccountIdRegistrySteam
 	{

@@ -100,10 +100,10 @@ namespace PoFigGames::Steam
 		virtual bool Listen(int32 MaxBacklog) override;
 
 		/**
-		 * Takes the connection Steam is holding.
+		 * Makes the socket for a connection the driver accepted; AdoptConnection then hands it that connection.
 		 *
-		 * @param InSocketDescription Debug description of socket,
-		 * @return The socket for that connection, or nullptr.
+		 * @param InSocketDescription Debug description of socket.
+		 * @return The new socket, or nullptr.
 		 */
 		virtual FSocket* Accept(const FString& InSocketDescription) override;
 		virtual FSocket* Accept(FInternetAddr& OutAddr, const FString& InSocketDescription) override { return nullptr; }
@@ -200,7 +200,7 @@ namespace PoFigGames::Steam
 		virtual bool SetSendBufferSize(int32 Size, int32& NewSize) override;
 
 		/**
-		 * Sizes the receive buffer, which Steam ties to the send buffer.
+		 * Sizes the send buffer: this socket keeps one size for both and leaves Steam's receive limit alone.
 		 *
 		 * @param Size Size asked for.
 		 * @param NewSize Receives the size actually given.

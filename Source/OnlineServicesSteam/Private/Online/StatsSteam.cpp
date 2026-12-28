@@ -557,8 +557,8 @@ namespace PoFigGames::Online
 				return FailWith(UE::Online::Errors::MissingInterface());
 			}
 
-			// The achievements of the user are left alone: they have an operation of their own, and wiping
-			// them from here would be a surprise to whoever only asked about stats.
+			// The achievements of the user are left alone: wiping them from here would be a surprise to whoever
+			// only asked about stats.
 			if (!SteamUserStats->ResetAllStats(false))
 			{
 				UE_LOG(LogOnlineServicesSteam, Warning, TEXT("[FStatsSteam::ResetStats] Steam->ResetAllStats Failed: User [%s]"), *ToLogString(Params.LocalAccountId));

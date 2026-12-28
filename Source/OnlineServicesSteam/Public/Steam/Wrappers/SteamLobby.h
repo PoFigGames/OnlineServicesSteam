@@ -683,7 +683,7 @@ namespace PoFigGames::Steam
 			{
 				CSteamID SenderId { k_steamIDNil };
 
-				/** Set when the entry is a control message written by this game. */
+				/** Set when the entry is a control message written by this plugin. */
 				TOptional<FSteamLobbyControlMessage> ControlMessage { };
 			};
 

@@ -11,7 +11,7 @@ THIRD_PARTY_INCLUDES_END
 
 namespace PoFigGames::Steam
 {
-	/** The largest ticket Steam issues, which is also the most a server should ever be asked to read. */
+	/** The largest session ticket read from a peer. A web API ticket can be larger. */
 	static constexpr int32 MaxAuthSessionTicketSize { 1024 };
 
 
@@ -19,6 +19,7 @@ namespace PoFigGames::Steam
 	inline FAnsiString ToSteamText(const FStringView Text)
 	{
 		const auto Converted = StringCast<UTF8CHAR>(Text.GetData(), Text.Len());
+		// The cast keeps the bytes: given UTF8CHAR, the string would convert them to ANSI and lose everything but Latin.
 		return FAnsiString::ConstructFromPtrSize(reinterpret_cast<const ANSICHAR*>(Converted.Get()), Converted.Length());
 	}
 

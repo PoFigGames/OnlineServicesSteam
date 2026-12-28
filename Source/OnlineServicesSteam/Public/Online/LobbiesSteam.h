@@ -37,7 +37,7 @@ namespace PoFigGames::Online
 	/**
 	 * @struct FLobbiesDestroyLobbyImpl
 	 *
-	 * @brief The internal half of destroying a lobby, which the public operation is written in terms of.
+	 * @brief Takes down a lobby whose creation failed part way.
 	 */
 	struct FLobbiesDestroyLobbyImpl
 	{
@@ -207,8 +207,6 @@ namespace PoFigGames::Online
 			TMap<CSteamID, UE::Online::ELobbyMemberLeaveReason> LeavingMembers { };
 		};
 
-		// Merged by lobby, so two requests for one lobby become one.
-
 		struct Result
 		{
 		};
@@ -315,7 +313,7 @@ namespace PoFigGames::Online
 		 */
 		ONLINESERVICESSTEAM_API void BindGameServerToOwnedLobby(const TSharedPtr<FLobbyDataSteam>& LobbyData);
 
-		/** Answers the two moments a binding can be needed: a server which starts, and a lobby which is created. */
+		/** Binds a server which has just come up to every lobby this user owns; a later lobby is bound by AddActiveLobby. */
 		ONLINESERVICESSTEAM_API void OnListenAddressChanged(const Steam::FSteamNetAddress& ListenAddress);
 
 		ONLINESERVICESSTEAM_API void OnLobbyDataUpdate(LobbyDataUpdate_t* Message);

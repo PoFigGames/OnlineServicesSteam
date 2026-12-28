@@ -135,7 +135,7 @@ namespace PoFigGames::Steam
 		}
 
 		/**
-		 * Takes a bare address, unlike SetIp, whose array carries the type byte as well
+		 * Takes a bare address, unlike SetRawIp, whose array carries the type byte as well
 		 */
 		void SetSteamID(const CSteamID& NewSteamID)
 		{

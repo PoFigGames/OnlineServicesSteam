@@ -17,7 +17,7 @@ namespace PoFigGames::Online
 	{
 		/**
 		 * Anonymous login of the game server itself. There is no user behind it: the account is the Steam
-		 * identity which the game server API logged on anonymously while it was initializing.
+		 * identity the game server API gets by logging on anonymously, which is asked for as the API comes up.
 		 *
 		 * Only a process running both APIs has to ask for this explicitly. On a dedicated server, where there
 		 * is no client API to log a user into, a login which names no credentials resolves to it.
@@ -140,8 +140,8 @@ namespace PoFigGames::Online
 	 * @brief Steam authentication.
 	 *
 	 * Steam has no login of its own to perform: by the time this component runs, the client API has been
-	 * initialized against the signed in Steam user and the game server API has logged on anonymously. Login
-	 * therefore adopts the identity of whichever API the caller asks for, publishes the data a game needs of
+	 * initialized against the signed in Steam user and the game server API has asked to log on anonymously,
+	 * which a server login waits for. Login therefore adopts the identity of whichever API the caller asks for, publishes the data a game needs of
 	 * it (display name, cached avatar) and keeps that data in sync for as long as the user stays logged in.
 	 */
 	class FAuthSteam : public TOnlineComponentSteam<UE::Online::FAuthCommon>

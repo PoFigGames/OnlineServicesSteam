@@ -22,8 +22,8 @@ namespace PoFigGames::Online
 	namespace Private
 	{
 		/**
-		 * Keys Steam gives a meaning of its own. steam_display names a localisation token rendered in the
-		 * language of whoever is looking; status is the plain text shown beside the user.
+		 * The two of Steam's own keys used here. steam_display names a localisation token rendered in the
+		 * language of whoever is looking; status is the plain text of the "view game info" dialog.
 		 */
 		static constexpr TCHAR RichPresenceDisplayKey[] { TEXT("steam_display") };
 		static constexpr TCHAR RichPresenceStatusKey[] { TEXT("status") };
@@ -164,8 +164,8 @@ namespace PoFigGames::Online
 				: UE::Online::EUserPresenceGameStatus::PlayingOtherGame;
 		}
 
-		// Everything the game published comes back under its own name; the two keys Steam gives a meaning
-		// of its own are put back into the fields of the interface which mean the same thing.
+		// Everything the game published comes back under its own name; the two of Steam's own
+		// keys used here are put back into the fields of the interface which mean the same thing.
 		const int32 KeyCount = Friends->GetFriendRichPresenceKeyCount(TargetSteamId);
 		for (int32 KeyIndex = 0; KeyIndex < KeyCount; ++KeyIndex)
 		{

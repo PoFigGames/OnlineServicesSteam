@@ -238,8 +238,8 @@ namespace PoFigGames::Steam
 		// Nothing here ever calls CloseSessionWithUser, so without this flag a session which breaks once can
 		// never be sent on again: the SDK answers every later send with k_EResultNoConnection until the
 		// session is closed or restarted. The engine carries its own reliability, so restarting the session
-		// underneath it costs nothing. The flag is set on the call rather than folded into SendFlags, which
-		// SetNoDelay and SetSendMode still compare against.
+		// underneath it costs nothing. The flag is set on the call rather than kept in SendFlags, which
+		// SetSendMode would overwrite.
 		const auto SendResult = MessagesInterface->SendMessageToUser(RemoteIdentity, Data, Count,
 			SendFlags | k_nSteamNetworkingSend_AutoRestartBrokenSession, Channel);
 
@@ -266,7 +266,7 @@ namespace PoFigGames::Steam
 					SocketSubsystem->SetLastSocketError(SE_EPROCLIM);
 					break;
 				default:
-					// Kept deliberately: an unknown failure still reads to existing callers as "retry later".
+					// An unknown failure is reported as one worth retrying.
 					SocketSubsystem->SetLastSocketError(SE_EWOULDBLOCK);
 					break;
 			}

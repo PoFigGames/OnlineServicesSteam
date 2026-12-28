@@ -38,7 +38,7 @@ namespace PoFigGames::Online
 	/**
 	 * @enum ELobbyDetailsSource
 	 *
-	 * @brief Where the knowledge of a lobby this process is not a member of came from.
+	 * @brief Where the knowledge of a lobby came from.
 	 *
 	 * Steam hands out the same lobby id whether it arrived in an invitation, through the overlay or out of a
 	 * search, and a lobby is joinable from any of them; only a lobby this process has actually joined can be
@@ -115,7 +115,7 @@ namespace PoFigGames::Online
 	/**
 	 * @class FLobbyDetailsSteam
 	 *
-	 * @brief Lobby details are created based on the passed in user and are required to join a lobby.
+	 * @brief What one local user knows of a lobby: reads its snapshot and, once joined, writes changes to it.
 	 */
 	class FLobbyDetailsSteam final : public TSharedFromThis<FLobbyDetailsSteam>
 	{
@@ -147,7 +147,7 @@ namespace PoFigGames::Online
 
 		/**
 		 * Publishes the metadata this plugin keeps for its own use rather than the game's: how many
-		 * members the lobby holds and whether it is hosted by a development build.
+		 * members the lobby holds and which build it belongs to.
 		 *
 		 * Steam refuses to show the member list of a lobby to anyone who has not joined it, so a lobby
 		 * browser has no other way of learning how full a lobby is. Only the owner of a lobby may write
@@ -311,8 +311,7 @@ namespace PoFigGames::Online
 	/**
 	 * @class FLobbySearchSteam
 	 *
-	 * @brief The lobby search object is meant to hold the lifetimes of lobby search results so that the
-	 * the details a join has made available.
+	 * @brief Keeps the lobbies a search found alive until the user searches again.
 	 */
 	class FLobbySearchSteam final
 	{

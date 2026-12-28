@@ -13,7 +13,7 @@ namespace PoFigGames::Steam
 	/**
 	 * Protocol a Steam address reports: a peer reached through the Steam Datagram Relay, or a server
 	 * spoken to over IP. These are names of this plugin's own rather than additions to the engine's
-	 * FNetworkProtocolTypes, where the SteamShared plugin declares two of exactly the same name.
+	 * FNetworkProtocolTypes, where the engine's SteamShared plugin declares two of its own.
 	 */
 	STEAMWORKSCOMMON_API extern const FLazyName SteamRelayProtocol;
 	STEAMWORKSCOMMON_API extern const FLazyName SteamIpProtocol;

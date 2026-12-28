@@ -24,8 +24,7 @@ namespace PoFigGames::Online
 	 *
 	 * @brief The Steam implementation of the online services.
 	 *
-	 * Owns the lifetime of the client and game server interfaces, which of them exist being decided by the
-	 * role this process runs in.
+	 * Uses the client and game server APIs this process runs; their lifetime is the SteamworksCommon module's.
 	 */
 	class FOnlineServicesSteam : public UE::Online::FOnlineServicesCommon
 	{

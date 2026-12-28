@@ -15,17 +15,17 @@ public static class OnlineServicesSteamDefaults
      * Diagnostics this plugin holds itself to.
      *
      * Almost everything here describes a defect rather than a matter of taste, so it fails the build
-     * instead of scrolling past in a log. A diagnostic stays a warning only where the plugin cannot act
-     * on it: engine headers it merely instantiates also raise it, and failing somebody's build over
-     * engine code is not this plugin's place. Each such case says so where it is set.
+     * instead of scrolling past in a log. A diagnostic is left unset only where the plugin cannot act on
+     * it: engine headers it merely instantiates also raise it, and failing somebody's build over engine
+     * code is not this plugin's place. Each such case is explained below.
      *
      * The settings live on the module and not on the target, because a target in the shared build
      * environment carries no compiler settings of its own; asking here is what makes an editor build and
      * a packaged build agree, and it is also the only form available to a plugin, which has no target.
      *
-     * Two of these bite on clang first, because MSVC keeps the matching diagnostic off: a local hiding a
-     * member of a base class (C4458), and a switch with no default label that misses an enumerator
-     * (C4062). Write for the stricter of the two rather than for whichever compiler is at hand.
+     * Each compiler has one of these to itself: MSVC reports a local hiding a member of a base class
+     * (C4458), and clang a switch with no default label that misses an enumerator, whose counterpart
+     * (C4062) MSVC keeps off. Write for the stricter of the two rather than for whichever is at hand.
      */
     public static void Apply(ModuleRules module)
     {
@@ -51,7 +51,7 @@ public static class OnlineServicesSteamDefaults
 
         // A switch over an enum with no default label has to name every value. Not
         // SwitchUnhandledEnumeratorWarningLevel, which demands the same of a switch that does have a
-        // default and is unusable against Steam's EResult and its 125 values. MSVC keeps its
+        // default and is unusable against Steam's EResult and its 130 values (SDK 1.65). MSVC keeps its
         // counterpart (C4062) off, so this one bites on clang first.
         warnings.SwitchWarningLevel = WarningLevel.Error;
 
@@ -68,8 +68,7 @@ public static class OnlineServicesSteamDefaults
         // which NetDriverSteam includes. It did find three missing overrides in this plugin before it was
         // turned back off, so run it by hand now and again rather than leaving it on.
 
-        // The plugin branches on WITH_STEAM_SDK and STEAM_SDK_INSTALLED, and a name misspelled in an #if
-        // quietly evaluates to zero.
+        // A name misspelled in an #if quietly evaluates to zero.
         warnings.UndefinedIdentifierWarningLevel = WarningLevel.Error;
 
         // ---- Reaching clang-cl on Windows only ---------------------------------------------------

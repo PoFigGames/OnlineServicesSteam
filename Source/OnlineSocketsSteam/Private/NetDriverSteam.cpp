@@ -180,8 +180,8 @@ void UNetDriverSteam::OnConnectionCreated(uint32 ListenParentHandle, uint32 Sock
 		return;
 	}
 
-	// An unanswered connection stays pending on Steam's side rather than lapsing, so one which is not
-	// wanted is refused at once instead of being accepted and closed.
+	// Left unanswered, the peer would wait until Steam times the connection out, so one which is not wanted
+	// is refused at once.
 	if (Notify && Notify->NotifyAcceptingConnection() == EAcceptConnection::Accept)
 	{
 		if (const auto AcceptedResult = NetworkingSockets->AcceptConnection(SocketHandle); AcceptedResult != k_EResultOK)
@@ -254,7 +254,7 @@ void UNetDriverSteam::OnConnectionCreated(uint32 ListenParentHandle, uint32 Sock
 			// agreed starting point will do.
 			NewConnection->InitSequence(4, 4);
 
-			// Steam has already established who the peer is, so the stateless challenge is not run.
+			// The packet handlers are off, so no stateless challenge is run.
 			if (NewConnection->Handler.IsValid())
 			{
 				NewConnection->Handler->BeginHandshaking();
@@ -279,7 +279,6 @@ void UNetDriverSteam::OnConnectionCreated(uint32 ListenParentHandle, uint32 Sock
 
 void UNetDriverSteam::OnConnectionUpdated(uint32 SocketHandle, int32 NewState)
 {
-	// Only the connected state matters here; the relay flags this also reports are of no interest.
 	if (NewState == k_ESteamNetworkingConnectionState_Connected)
 	{
 		if (UNetConnection* SocketConnection = ServerConnection ? ToRawPtr(ServerConnection) : FindClientConnectionForHandle(SocketHandle))
@@ -291,7 +290,7 @@ void UNetDriverSteam::OnConnectionUpdated(uint32 SocketHandle, int32 NewState)
 
 		if (ServerConnection && ArePacketHandlersDisabled())
 		{
-			// Steam has already established who the peer is, so the stateless challenge is not run.
+			// The packet handlers are off, so no stateless challenge is run.
 			// PendingNetGame asks for this too, but nothing can be sent until the connection is open.
 			if (ServerConnection->Handler.IsValid())
 			{
@@ -434,13 +433,6 @@ bool UNetDriverSteam::InitBase(bool bInitAsClient, FNetworkNotify* InNotify, con
 	if (bPassthrough)
 	{
 		Socket->bIsLANSocket = true;
-	}
-
-	// A server with nothing in the URL to go on leaves the choice to the subsystem, so the address type
-	// is read back from the socket before a bind address is looked for.
-	if (SocketAddressType.IsNone())
-	{
-		SocketAddressType = Socket->GetProtocol();
 	}
 
 	// Waiting for a login means there is no address to bind to yet, so an empty relay address stands in.
@@ -789,8 +781,8 @@ void UNetDriverSteam::TickDispatch(float DeltaTime)
 				break;
 			}
 
-			// A message with no sender means the handle is already gone; the API reports the disconnection
-			// separately, and that is what cleans the connection up.
+			// A failed read means the handle is already gone; Steam reports the disconnection separately, and
+			// that is what cleans the connection up.
 			UE_CLOG(SteamSubsystem != nullptr, LogOnlineSocketsSteam, Warning, TEXT("Reading a message failed with error %d"),
 				SteamSubsystem->GetLastErrorCode());
 
@@ -803,7 +795,8 @@ void UNetDriverSteam::TickDispatch(float DeltaTime)
 			? FindClientConnectionForPeer(MessageSender)
 			: ToRawPtr(ServerConnection));
 
-		// A peer named by identity carries no port, so the channel is filled in from the socket.
+		// A peer named by identity carries no port. The channel stands in for it, although Steam does not use
+		// one on connections (steamnetworkingtypes.h, checked on 2026-12-28).
 		if (MessageSender->GetProtocolType() != PoFigGames::Steam::SteamIpProtocol)
 		{
 			MessageSender->SetPort(Message->m_nChannel);

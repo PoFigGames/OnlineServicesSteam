@@ -176,7 +176,7 @@ namespace PoFigGames::Online
 	 * Steam answers a persona query with a broadcast callback rather than with a result, so a query only
 	 * waits for the data to arrive; reading it back afterwards is a synchronous call into the Steam cache.
 	 *
-	 * Each operation comes in two forms: the one of the engine, which is what a game written against Online
+	 * Every operation but GetUserInfo comes in two forms: the one of the engine, which is what a game written against Online
 	 * Services calls, and a Steam one carrying the choices the engine parameters have no room for. The two
 	 * share their implementation, so the Steam form adds no second code path to keep working.
 	 */

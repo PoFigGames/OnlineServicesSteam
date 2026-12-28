@@ -54,8 +54,8 @@ namespace PoFigGames::Steam
 	void FSteamNetAddress::SetRawIp(const TArray<uint8>& RawAddr)
 	{
 		// Byte zero is the type written by GetRawIp, so anything shorter carries no address. Everything past
-		// it is payload, and its length is not ours to trust: this is reached from identity replication, so
-		// the array can be whatever arrived over the wire.
+		// it is payload, and its length is not ours to trust: the engine also fills an address from bytes read
+		// out of a packet (NboSerializer.h, checked on 2026-12-28).
 		if (RawAddr.Num() <= RawTypeByteCount)
 		{
 			return;

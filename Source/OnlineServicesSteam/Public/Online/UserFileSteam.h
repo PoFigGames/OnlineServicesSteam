@@ -18,8 +18,8 @@ namespace PoFigGames::Online
 		/**
 		 * Whether a file is compressed on its way into the cloud.
 		 *
-		 * The storage of a user is a shared quota rather than a per file limit, so a game which keeps
-		 * large saves there is better off compressing them. What is read back is decided by the file
+		 * The files of a user share one quota, so a game which keeps large saves there is better off
+		 * compressing them. What is read back is decided by the file
 		 * itself and not by this setting, so turning it on or off leaves the files already written
 		 * readable either way.
 		 */

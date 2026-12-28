@@ -53,12 +53,11 @@ namespace PoFigGames::Steam
 		static ONLINESOCKETSSTEAM_API UE::Online::IOnlineServicesPtr GetOnlineServices(const UNetDriver* Driver = nullptr);
 
 		/**
-		 * The Steam services and the authentication interface of the world a driver belongs to.
+		 * The authentication interface of the world a driver belongs to, or null while its services are not up.
 		 *
 		 * A world played in the editor has its services instance named after its world context, so asking
-		 * for the unnamed one reaches a different instance from the game's - and makes it, if it does not
-		 * exist yet. Everywhere else the name is none, so a caller with no driver to name asks for the same
-		 * thing either way.
+		 * without a driver may reach a different instance from the game's, or none. Everywhere else the name
+		 * is none, and the answer is the same either way.
 		 */
 		static ONLINESOCKETSSTEAM_API UE::Online::IAuthPtr GetAuthInterface(const UNetDriver* Driver = nullptr);
 
@@ -131,7 +130,7 @@ namespace PoFigGames::Steam
 		/** Return whether a Steam subsystem should be default (from config) */
 		bool ShouldOverrideDefaultSubsystem() const;
 
-		/** Returns if the application is using the SteamSocket relays */
+		/** Whether Steam carries the traffic as the default socket subsystem. Does not say whether it goes through the relay. */
 		bool IsUsingRelayNetwork() const;
 
 	private:

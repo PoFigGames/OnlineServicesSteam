@@ -52,6 +52,7 @@ public:
 	 * Empty where nobody proved anything: no handshake component, or a peer that offered no ticket on a
 	 * server with no services to check it against. Over the relay the ticket is also refused unless it
 	 * names the identity Steam signed for the connection, so there it is the peer and not a claim.
+	 * On a client it is the local account.
 	 */
 	ONLINESOCKETSSTEAM_API UE::Online::FAccountId GetVerifiedAccount() const;
 

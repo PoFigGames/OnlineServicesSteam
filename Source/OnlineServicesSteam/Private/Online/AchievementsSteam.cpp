@@ -49,7 +49,7 @@ namespace PoFigGames::Online
 			return FText::FromString(Steam::FromSteamText(UserStats.GetAchievementDisplayAttribute(AchievementName, AttributeKey)));
 		}
 
-		/** When Steam recorded no unlock time, which it did not before December 2009, the epoch stands in. */
+		/** When Steam recorded no unlock time, which it did not before December 2009, an empty date stands in. */
 		static FDateTime GetUnlockTime(const uint32 UnlockTimeInSeconds)
 		{
 			return UnlockTimeInSeconds > 0u ? FDateTime::FromUnixTimestamp(UnlockTimeInSeconds) : FDateTime { };

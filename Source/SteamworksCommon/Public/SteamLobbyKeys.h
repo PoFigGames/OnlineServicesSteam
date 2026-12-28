@@ -12,16 +12,11 @@ namespace PoFigGames::Steam
 	 *
 	 * Steam offers no way to read the join policy of a lobby back, and no way at all to look at the
 	 * members of a lobby the local user has not joined, so both are published as ordinary metadata by
-	 * whoever owns the lobby. The game server keys mirror what SetLobbyGameServer stores, so that a
-	 * travel address arrives through the same attribute path as everything else.
+	 * whoever owns the lobby.
 	 *
 	 * Every key here is also declared as a service attribute of the lobby base schema under the very
 	 * same name, which is what lets a value be written straight to Steam and still be read back as an
 	 * ordinary lobby attribute. They are named after the keys Steam fills in itself.
-	 *
-	 * The names live here rather than with the lobby component so that the socket subsystem, which
-	 * publishes the address of the game server it hosts, can name the same attributes without knowing
-	 * anything about the implementation of the online services.
 	 */
 	namespace LobbyKeys
 	{

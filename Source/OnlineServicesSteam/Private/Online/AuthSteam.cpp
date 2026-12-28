@@ -220,8 +220,8 @@ namespace PoFigGames::Online
 	 *
 	 * @brief What makes two logins one login, so that the second caller waits on the first.
 	 *
-	 * The game server is one identity per process, and the plugin does not log it on at all: it waits for
-	 * the anonymous logon the API performs when it comes up. Two callers naming it are therefore waiting
+	 * The game server is one identity per process, and this component does not log it on: it waits for
+	 * the anonymous logon SteamworksCommon asks for as the API comes up. Two callers naming it are therefore waiting
 	 * for the same confirmation, whatever credentials either of them offered, and the transport asks for
 	 * the same identity a game does. Everything else has to name the same user and ask for the same
 	 * credentials; the token is not compared, because a TVariant has no equality to compare it with.
@@ -349,7 +349,7 @@ namespace PoFigGames::Online
 
 			AccountInfoSteam->SteamAccountId = User->GetSteamID();
 		})
-		// Step 3: Ask Steam for the avatar of a user. A game server has no persona to fetch.
+		// Step 4: Ask Steam for the avatar of a user. A game server has no persona to fetch.
 		.Then([this](UE::Online::TOnlineAsyncOp<UE::Online::FAuthLogin>& InAsyncOp) -> TFuture<Steam::TSteamResult<Steam::Wrappers::FSteamUserAvatar>>
 		{
 			const auto& AccountInfoSteam = GetOpDataChecked<TSharedRef<FAccountInfoSteam>>(InAsyncOp, AccountInfoKey);
@@ -362,7 +362,7 @@ namespace PoFigGames::Online
 
 			return SteamListen<Steam::Wrappers::FSteamUserAvatar>({ AccountInfoSteam->SteamAccountId, DefaultAvatarSize });
 		})
-		// Step 4: Read the display name and the avatar image. Both come from the Steam API, so this step
+		// Step 5: Read the display name and the avatar image. Both come from the Steam API, so this step
 		// stays on the game thread and touches no disk.
 		.Then([this](UE::Online::TOnlineAsyncOp<UE::Online::FAuthLogin>& InAsyncOp, Steam::TSteamResult<Steam::Wrappers::FSteamUserAvatar>&& AvatarResult) -> FSaveUserAvatar::Params
 		{
@@ -416,7 +416,7 @@ namespace PoFigGames::Online
 
 			return FSaveUserAvatar::Params { .Image = MoveTemp(ReadResult.GetOkValue().Image) };
 		})
-		// Step 5: Encoding a PNG and writing it out touch no Steam API, so a login does not wait on the disk.
+		// Step 6: Encoding a PNG and writing it out touch no Steam API, so a login does not wait on the disk.
 		.Then([this](UE::Online::TOnlineAsyncOp<UE::Online::FAuthLogin>& /*InAsyncOp*/, FSaveUserAvatar::Params&& SaveParams)
 		{
 			if (SaveParams.Image.RawImage.IsEmpty())
@@ -426,7 +426,7 @@ namespace PoFigGames::Online
 
 			return FUserInfoUtils::SaveAvatarImageToFile(MoveTemp(SaveParams));
 		}, UE::Online::FOnlineAsyncExecutionPolicy::RunOnThreadPool())
-		// Step 6: Bookkeeping and notifications, back on the game thread where the account info lives.
+		// Step 7: Bookkeeping and notifications, back on the game thread where the account info lives.
 		.Then([this](UE::Online::TOnlineAsyncOp<UE::Online::FAuthLogin>& InAsyncOp, UE::Online::TDefaultErrorResult<FSaveUserAvatar>&& SaveResult)
 		{
 			const auto& AccountInfoSteam = GetOpDataChecked<TSharedRef<FAccountInfoSteam>>(InAsyncOp, AccountInfoKey);
@@ -864,7 +864,7 @@ namespace PoFigGames::Online
 		const auto AccountInfoSteam = AccountInfoRegistrySteam.Find(Message->m_ulSteamID);
 		if (!AccountInfoSteam.IsValid() || AccountInfoSteam->bIsServer || !UE::Online::IsOnlineStatus(AccountInfoSteam->LoginStatus))
 		{
-			// The change belongs to somebody else: friends and lobby members are the user info component's business.
+			// The change belongs to somebody else: friends and lobby members are followed by presence and social.
 			return;
 		}
 

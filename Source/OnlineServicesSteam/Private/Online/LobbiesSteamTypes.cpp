@@ -23,7 +23,7 @@ namespace PoFigGames::Online
 		-1,
 		TEXT("Build id to publish lobbies under and to search lobbies for, instead of the one Steam reports for the running game.\n")
 		TEXT("Lobbies of a build a client cannot play with are normally hidden from it; setting this points the client at the lobbies of that build instead.\n")
-		TEXT("A build Steam did not install itself, which is every build run from the editor, reports a build id of zero.\n")
+		TEXT("The editor binaries, and a game Steam has not installed on this machine, report a build id of zero.\n")
 		TEXT("-1: use the build id of the running game (default)."),
 		ECVF_Cheat);
 #endif
@@ -69,7 +69,8 @@ namespace PoFigGames::Online
 			case k_ELobbyTypeFriendsOnly:
 				return UE::Online::ELobbyJoinPolicy::PublicNotAdvertised;
 			default:
-				// Private, Invisible and PrivateUnique all describe a lobby nobody can find on their own.
+				// Private and PrivateUnique take invited users only. This plugin makes no Invisible lobby, so one
+				// reads as the most restrictive policy too.
 				break;
 		}
 
@@ -259,8 +260,8 @@ namespace PoFigGames::Online
 		LobbyServiceSnapshot.JoinPolicy = JoinPolicy;
 
 		// Translate the metadata. Steam keeps no type information, so an attribute the schema does not
-		// describe cannot be read at all; that includes the keys this plugin reserves for itself and any
-		// attribute belonging to a schema this build does not have.
+		// describe cannot be read at all; that includes any attribute belonging to a schema this build does
+		// not have, and the keys this plugin reserves for itself, except the join policy.
 		for (const auto& Attribute : SteamSnapshot.Attributes)
 		{
 			// A key the lobby's owner made up is not one this build declares, and must not be put into the
@@ -478,8 +479,7 @@ namespace PoFigGames::Online
 			return;
 		}
 
-		// Steam answers with a failure for anybody who does not own the lobby, which is the normal case
-		// for every member other than the host and is not worth reporting.
+		// The next membership change publishes again, so a failure is not worth reporting.
 		Prerequisites->CallDispatcher->CallSync<Steam::Wrappers::FSteamUpdateLobbyData>(UpdateParams);
 	}
 

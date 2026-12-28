@@ -68,7 +68,7 @@ protected:
 	/**
 	 * Longest one dispatch may spend reading packets, and how many packets it reads between two checks of
 	 * that. Either at zero leaves the dispatch reading until the sockets are empty, which is how UIpNetDriver
-	 * ships the same pair (IpNetDriver.h:323-329, checked on 2026-09-16).
+	 * ships its own members of the same names (checked on 2026-12-28).
 	 */
 	UPROPERTY(Config)
 	double MaxSecondsInReceive { 0.0 };

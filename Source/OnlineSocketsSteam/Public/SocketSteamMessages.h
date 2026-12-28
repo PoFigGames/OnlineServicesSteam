@@ -22,8 +22,9 @@ namespace PoFigGames::Steam
 	 * off it, so the roles are rebuilt here on top of what the transport does offer.
 	 *
 	 * A socket which was listened on owns the channel: it is the one which reads it, and it hands every
-	 * message to the socket of the peer it came from. A socket which was accepted or connected speaks to
-	 * exactly one peer and reads what the owner of the channel left for it.
+	 * message to the socket of the peer it came from. An accepted socket speaks to exactly one peer and
+	 * reads what the listener left for it. A socket which connected out speaks to one peer too, but owns
+	 * the channel itself.
 	 */
 	class FSocketSteamMessages final : public FSocketSteam
 	{
@@ -74,12 +75,12 @@ namespace PoFigGames::Steam
 		/** The socket speaking to one peer, or null while nobody has been accepted for it. */
 		TSharedPtr<FSocketSteamMessages> FindPeerSocket(const SteamNetworkingIdentity& RemoteIdentity) const;
 
-		/** The socket which owns the channel: this one when it was listened on, otherwise its listener. */
+		/** The socket which owns the channel: this one when it was listened on or connected out, otherwise its listener. */
 		TSharedPtr<FSocketSteamMessages> GetChannelOwner() const;
 
 		int32 Channel { 0 };
 
-		/** Who this socket speaks to. Unset on the socket which owns the channel. */
+		/** Who this socket speaks to. Unset on a listener. */
 		FSteamNetAddress PeerAddress { };
 
 		/** The listener a socket was accepted from, which is the one reading the channel for it. */

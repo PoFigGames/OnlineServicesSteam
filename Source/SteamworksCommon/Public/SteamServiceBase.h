@@ -35,8 +35,8 @@ namespace PoFigGames::Steam
 	 *
 	 * There is exactly one service per API in a process, and it lives as long as the process does: the SDK
 	 * documents SteamAPI_Shutdown as something to call during process shutdown (steam_api.h) and offers no
-	 * supported way to bring an API back up afterwards. The service is therefore created on demand, held by
-	 * the module, and shut down once when the module unloads. Online services instances take a handle to use
+	 * supported way to bring an API back up afterwards. The service is therefore created once, by
+	 * StartSteamServices, and shut down once when the module unloads. Online services instances take a handle to use
 	 * it - a second instance (PIE, a client hosting a listen server) joins the API which is already running,
 	 * and releasing a handle never takes the API down.
 	 *
@@ -52,7 +52,7 @@ namespace PoFigGames::Steam
 
 		virtual ~FSteamServiceBase() = default;
 
-		/** Brings the API up. Called once, by the first holder of the service. */
+		/** Brings the API up. Called once, by StartSteamServices. */
 		STEAMWORKSCOMMON_API bool Init(const FSteamPlatformConfig& Config);
 
 		/** Dispatches the callbacks of this API, at most once per frame however many holders tick it. */
@@ -107,7 +107,7 @@ namespace PoFigGames::Steam
 
 	namespace Private
 	{
-		/** The service of one API, owned by the module for the lifetime of the process. Empty until first use. */
+		/** The service of one API, kept for the lifetime of the process. Empty until StartSteamServices. */
 		STEAMWORKSCOMMON_API TSharedPtr<FSteamServiceBase>& GetSteamServiceSlot(ESteamApi Api);
 	}
 

@@ -344,8 +344,7 @@ namespace PoFigGames::Online
 		.Then([this](UE::Online::TOnlineAsyncOp<UE::Online::FCreateLobby>& InAsyncOp) {
 			const auto& Params = InAsyncOp.GetParams();
 
-			// Steam fixes the size and the type of a lobby when it is created; the type is written again
-			// with the rest of the attributes below, but the size can only be given here.
+			// The type is written again with the rest of the attributes below; the size is given only here.
 			Steam::Wrappers::FSteamCreateLobby::Params CreateLobbyRequest;
 			CreateLobbyRequest.LobbyType = TranslateJoinPolicy(Params.JoinPolicy);
 			CreateLobbyRequest.MaxMembers = Params.MaxMembers > 0 ? Params.MaxMembers : CreateLobbyRequest.MaxMembers;
@@ -531,7 +530,7 @@ namespace PoFigGames::Online
 				InAsyncOp.Data.Set<TSharedRef<FLobbySearchSteam>>(LobbySearchKey, Result.GetOkValue());
 			}
 		})
-		// Step 4: Add the lobby to the active search list and signal notifications.
+		// Step 4: Keep the search results and answer.
 		.Then([this](UE::Online::TOnlineAsyncOp<UE::Online::FFindLobbies>& InAsyncOp)
 		{
 			const auto& Params = InAsyncOp.GetParams();
@@ -679,7 +678,7 @@ namespace PoFigGames::Online
 
 			return MakeFulfilledPromise<void>().GetFuture();
 		})
-		// Step 6. Promote a lobby details source to active.
+		// Step 6. Open the details of the joined lobby.
 		.Then([this, LeaveLobbyDuringJoin](UE::Online::TOnlineAsyncOp<UE::Online::FJoinLobby>& InAsyncOp)
 		{
 			const auto& Params = InAsyncOp.GetParams();
@@ -1031,7 +1030,7 @@ namespace PoFigGames::Online
 				InAsyncOp.SetError(MoveTemp(Result.GetErrorValue()));
 			}
 		})
-		// Step 4: Notifications
+		// Step 4: Answer
 		.Then([this](UE::Online::TOnlineAsyncOp<UE::Online::FInviteLobbyMember>& InAsyncOp)
 		{
 			const auto& Params = InAsyncOp.GetParams();
@@ -1739,7 +1738,7 @@ namespace PoFigGames::Online
 				InAsyncOp.SetError(UE::Online::Errors::MissingInterface());
 			}
 		})
-		//Step 2: Modify Lobby Member attributes.
+		// Step 2: Modify lobby attributes.
 		.Then([this](UE::Online::TOnlineAsyncOp<UE::Online::FModifyLobbyAttributes>& InAsyncOp)
 		{
 			const auto& Params = InAsyncOp.GetParams();
@@ -2113,8 +2112,8 @@ namespace PoFigGames::Online
 
 	TFuture<UE::Online::TDefaultErrorResult<FLobbiesModifyLobbyDataImpl>> FLobbiesSteam::ModifyLobbyDataImpl(FLobbiesModifyLobbyDataImpl::Params&& Params) const
 	{
-		// Check prerequisites. Six operations reach this after an await, which is exactly the window where
-		// the authentication interface can be gone; it was dereferenced unguarded.
+		// Check prerequisites. Creating and joining a lobby reach this after an await, and the authentication
+		// interface can be gone by then.
 		if (auto LocalSteamUser = ResolveLocalSteamUser(Params.LocalAccountId, TEXT("FLobbiesSteam::ModifyLobbyDataImpl")); LocalSteamUser.IsError())
 		{
 			return MakeFulfilledPromise<UE::Online::TDefaultErrorResult<FLobbiesModifyLobbyDataImpl>>(

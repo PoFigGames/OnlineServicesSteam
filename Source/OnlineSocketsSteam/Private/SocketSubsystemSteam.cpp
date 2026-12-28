@@ -42,7 +42,7 @@ namespace PoFigGames::Steam
 		}
 	}
 
-	/** Hook Steam calls with its own diagnostics, forwarded to this module's log channel. */
+	/** Hook Steam calls with its own diagnostics, forwarded to the LogSteamAPI category. */
 	void LogSteamNetworkingMessage(ESteamNetworkingSocketsDebugOutputType InType, const char* InMessage)
 	{
 	#if !NO_LOGGING
@@ -545,8 +545,7 @@ namespace PoFigGames::Steam
 
 	bool FSocketSubsystemSteam::IsUsingRelayNetwork() const
 	{
-		// Addressing a peer by its Steam identity rather than by an IP is what the relay network is for,
-		// and both transports do it the same way.
+		// Not bUseRelay: that decides what a socket speaks, and this whether Steam is the default subsystem.
 		const FSteamPlatformConfig& SteamConfig = GetSteamConfig();
 		return SteamConfig.bUseSteamTransport && SteamConfig.bOverrideDefaultSubsystem;
 	}
@@ -656,8 +655,7 @@ namespace PoFigGames::Steam
 			return;
 		}
 
-		// Steam closes every connection a listen socket accepted, but frees nothing and tells nobody, so
-		// the children are found and taken down here.
+		// Steam closes every connection a listen socket accepted; the records of them are ours to mark.
 		UE_LOG(LogOnlineSocketsSteam, Log, TEXT("Closing every connection listener %u accepted"), ListenerSocket->SteamHandle);
 
 		for (FSocketHandleInfoMap::TIterator It(SocketInformationMap); It; ++It)
@@ -757,9 +755,8 @@ namespace PoFigGames::Steam
 		}
 
 		// A login takes as long as it takes, and both the socket and the driver are free to go away while it
-		// does: hosting can be given up, and travel destroys the driver outright. Only "this" is held raw,
-		// and deliberately: FOnlineServicesSteam::Destroy cancels the operation queue, which fires the
-		// completions, before it shuts this subsystem down.
+		// does: hosting can be given up, and travel destroys the driver outright. Only "this" is held raw:
+		// the subsystem belongs to the transport module and outlives every services instance.
 		const TWeakPtr<FSocketSteam> WeakListenSocket = ListenSocket->AsSteamShared();
 		const TWeakObjectPtr<UNetDriverSteam> WeakNetDriver { NetDriver };
 
@@ -810,7 +807,7 @@ namespace PoFigGames::Steam
 
 			LinkNetDriver(DelayedSocket.Get(), DelayedDriver);
 
-			// The driver was ticking slowly while it waited for the login; it is needed at full rate now.
+			// The driver read nothing while it waited for the login.
 			DelayedDriver->bIsDelayedNetworkAccess = false;
 
 			SetListenAddress(*ListenerAddress);
@@ -895,8 +892,8 @@ namespace PoFigGames::Steam
 				}
 
 				// A connection which went away because its listen socket was destroyed is already accounted for,
-				// so only a genuine disconnection is reported onwards. The two are told apart by the parent
-				// handle: a server clears it on every socket it owns, and a client never had one to begin with.
+				// so only the record of a genuine disconnection is marked here. The two are told apart by the
+				// parent: a server clears it on every socket it owns, and a client never had one to begin with.
 				if (SocketInfo->Parent.IsValid() || Message->m_info.m_hListenSocket == k_HSteamListenSocket_Invalid)
 				{
 					// The tick does the deletion, so that nothing is freed inside a Steam callback.

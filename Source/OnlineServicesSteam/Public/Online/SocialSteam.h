@@ -60,13 +60,13 @@ namespace PoFigGames::Online
 		 */
 		ONLINESERVICESSTEAM_API UE::Online::FOnlineError AskUserToChangeRelationship(const CSteamID& TargetSteamId, const ANSICHAR* DialogType, const TCHAR* Context) const;
 
-		/** Walks the list Steam holds and remembers it, answering with what changed since last time. */
+		/** Walks the list Steam holds and remembers it, announcing what changed since last time. */
 		ONLINESERVICESSTEAM_API void ReadFriends(const UE::Online::FAccountId& LocalAccountId);
 
 		/** Steam announces a change of relationship to every listener. */
 		ONLINESERVICESSTEAM_API void OnPersonaStateChange(PersonaStateChange_t* Message);
 
-		/** Friends and pending invitations, by the local user they belong to. */
+		/** Friends, pending invitations and blocked users, by the local user they belong to. */
 		TMap<UE::Online::FAccountId, FFriendMap> Friends { };
 
 		/** Users the local user has blocked or ignored. */

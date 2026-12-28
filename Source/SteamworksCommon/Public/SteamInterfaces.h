@@ -44,7 +44,7 @@ namespace PoFigGames::Steam
 	 * @struct FSteamClientInterfaces
 	 *
 	 * @brief Steamworks interfaces of the client API, resolved once by the client service after SteamAPI_Init.
-	 * The fields are exactly the interfaces this game uses: adding a call means adding a field, so the
+	 * The fields are exactly the interfaces this plugin uses: adding a call means adding a field, so the
 	 * validated set and the used set cannot drift apart.
 	 */
 	struct FSteamClientInterfaces
@@ -101,7 +101,7 @@ namespace PoFigGames::Steam
 		/**
 		 * @struct TSteamInterfaceTraits
 		 *
-		 * @brief Says which field of each set holds a given interface. Only the interfaces this game uses are
+		 * @brief Says which field of each set holds a given interface. Only the interfaces this plugin uses are
 		 * mapped below, so asking for anything else does not compile rather than silently answering null.
 		 */
 		template<typename InterfaceType>
@@ -250,8 +250,7 @@ namespace PoFigGames::Steam
 
 	/**
 	 * Called by a Steam service before it shuts its API down. Withdrawing a set which is not the published
-	 * one does nothing: with more than one online services instance alive, the one going away is not
-	 * necessarily the one whose interfaces everybody is using.
+	 * one does nothing.
 	 */
 	STEAMWORKSCOMMON_API void WithdrawSteamClientInterfaces(const FSteamClientInterfaces* Interfaces);
 	STEAMWORKSCOMMON_API void WithdrawSteamServerInterfaces(const FSteamServerInterfaces* Interfaces);

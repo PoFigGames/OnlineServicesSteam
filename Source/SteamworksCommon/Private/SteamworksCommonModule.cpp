@@ -83,7 +83,7 @@ bool FSteamworksCommonModule::AreSteamDllsLoaded() const
 	// Only the client library is answered for. The extra libraries a dedicated server can be asked to link
 	// are a debugging aid, so failing to link them is logged and nothing more: saying the libraries are down
 	// because of them would also say the Steamworks APIs may not be shut down, and then the API is never
-	// closed and steam_appid.txt is never removed.
+	// closed.
 	return ClientLibrary != nullptr;
 #else
 	// A static link is always there.
