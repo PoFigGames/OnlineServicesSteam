@@ -25,6 +25,7 @@ live Steam on more than one machine — see [Not yet verified](#not-yet-verified
 - A batch of achievements Steam refuses part of leaves none of them set.
 - The presence a game published is no longer replaced by the part of it Steam gives back.
 - Lobby, presence and social events are not answered on behalf of a user who has logged out.
+- The plugin compiles in a project that builds without a shared precompiled header.
 
 ### Not yet verified
 

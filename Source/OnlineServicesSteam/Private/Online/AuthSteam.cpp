@@ -3,7 +3,6 @@
 #include "Online/AuthSteam.h"
 
 // Project
-#include "Algo/AllOf.h"
 #include "OnlineServicesSteamLogChannels.h"
 #include "SteamCommon.h"
 #include "SteamInterfaces.h"
@@ -17,6 +16,8 @@
 #include "Steam/Wrappers/SteamUserInfo.h"
 
 // Engine
+#include "Algo/AllOf.h"
+#include "Algo/Find.h"
 #include "Online/AuthErrors.h"
 #include "Online/OnlineUtilsCommon.h"
 
